@@ -1,0 +1,114 @@
+{
+    "parts": [
+        {
+            "id": 1,
+            "name": "Honda B16B (Type R)",
+            "category": "ENGINE",
+            "price": 1800,
+            "weight": -15.0,
+            "accelMultiplier": 0.90,
+            "maxSpeedMultiplier": 0.85,
+            "degradationRate": 0.8,
+            "description": "Motor DOHC VTEC de 1.6L. Ligero y girador (8500 RPM), pero bajo torque en bajas."
+        },
+        {
+            "id": 2,
+            "name": "Honda K20A (DC5)",
+            "category": "ENGINE",
+            "price": 3200,
+            "weight": -5.0,
+            "accelMultiplier": 1.05,
+            "maxSpeedMultiplier": 0.95,
+            "degradationRate": 0.9,
+            "description": "i-VTEC 2.0L. Excelente respuesta y fiabilidad. Balance perfecto peso/potencia."
+        },
+        {
+            "id": 3,
+            "name": "Nissan SR20DET",
+            "category": "ENGINE",
+            "price": 2800,
+            "weight": 20.0,
+            "accelMultiplier": 1.15,
+            "maxSpeedMultiplier": 1.10,
+            "degradationRate": 1.1,
+            "description": "2.0L turbo de fabrica. Buen torque medio, pero pesado y consumo alto."
+        },
+        {
+            "id": 4,
+            "name": "Nissan RB26DETT",
+            "category": "ENGINE",
+            "price": 8500,
+            "weight": 80.0,
+            "accelMultiplier": 1.45,
+            "maxSpeedMultiplier": 1.40,
+            "degradationRate": 1.4,
+            "description": "2.6L biturbo legendario. Potencia bruta pero extremadamente pesado y complejo."
+        },
+        {
+            "id": 5,
+            "name": "Toyota 2JZ-GTE",
+            "category": "ENGINE",
+            "price": 9500,
+            "weight": 95.0,
+            "accelMultiplier": 1.50,
+            "maxSpeedMultiplier": 1.55,
+            "degradationRate": 1.3,
+            "description": "3.0L biturbo indestructible. Potencia masiva pero peso brutal."
+        },
+        {
+            "id": 6,
+            "name": "Mitsubishi 4G63",
+            "category": "ENGINE",
+            "price": 2400,
+            "weight": 15.0,
+            "accelMultiplier": 1.10,
+            "maxSpeedMultiplier": 1.05,
+            "degradationRate": 1.0,
+            "description": "2.0L turbo Evo. Robusto y modificable, pero respuesta algo perezosa."
+        },
+        {
+            "id": 7,
+            "name": "Mazda 13B-REW (Rotativo)",
+            "category": "ENGINE",
+            "price": 4200,
+            "weight": -25.0,
+            "accelMultiplier": 1.20,
+            "maxSpeedMultiplier": 1.15,
+            "degradationRate": 1.8,
+            "description": "1.3L biturbo rotativo. Ultraligero y suave, pero consume aceite y se desgasta rapido."
+        },
+        {
+            "id": 8,
+            "name": "Chevrolet LS3 V8",
+            "category": "ENGINE",
+            "price": 6800,
+            "weight": 120.0,
+            "accelMultiplier": 1.55,
+            "maxSpeedMultiplier": 1.45,
+            "degradationRate": 1.2,
+            "description": "6.2L V8 americano. Torque absurdo desde el ralenti, pero pesa como un ancla."
+        },
+        {
+            "id": 9,
+            "name": "Toyota 4A-GE",
+            "category": "ENGINE",
+            "price": 1200,
+            "weight": -20.0,
+            "accelMultiplier": 0.75,
+            "maxSpeedMultiplier": 0.80,
+            "degradationRate": 0.7,
+            "description": "1.6L clasico AE86. Fiable y ligero, pero potencia modesta."
+        },
+        {
+            "id": 10,
+            "name": "Subaru EJ20 Boxer",
+            "category": "ENGINE",
+            "price": 2600,
+            "weight": 10.0,
+            "accelMultiplier": 1.08,
+            "maxSpeedMultiplier": 1.02,
+            "degradationRate": 1.1,
+            "description": "2.0L turbo plano. Centro de gravedad bajo, pero propenso a sobrecalentamiento."
+        }
+    ]
+}

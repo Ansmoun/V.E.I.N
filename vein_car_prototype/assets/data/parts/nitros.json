@@ -1,0 +1,59 @@
+{
+    "parts": [
+        {
+            "id": 700,
+            "name": "Sin Nitro",
+            "category": "NITRO",
+            "price": 0,
+            "weight": 0.0,
+            "nitroDuration": 0.0,
+            "nitroBoost": 1.0,
+            "degradationRate": 1.0,
+            "description": "Sin sistema de oxido nitroso. Puro motor."
+        },
+        {
+            "id": 701,
+            "name": "NOS Street Shot",
+            "category": "NITRO",
+            "price": 1200,
+            "weight": 20.0,
+            "nitroDuration": 3.0,
+            "nitroBoost": 1.3,
+            "degradationRate": 1.0,
+            "description": "Kit basico de 50hp. 3 segundos de boost modesto."
+        },
+        {
+            "id": 702,
+            "name": "NOS Power Shot",
+            "category": "NITRO",
+            "price": 2800,
+            "weight": 35.0,
+            "nitroDuration": 5.0,
+            "nitroBoost": 1.5,
+            "degradationRate": 1.2,
+            "description": "Kit de 100hp. 5 segundos de boost fuerte."
+        },
+        {
+            "id": 703,
+            "name": "NOS Pro Shot",
+            "category": "NITRO",
+            "price": 5200,
+            "weight": 50.0,
+            "nitroDuration": 8.0,
+            "nitroBoost": 1.8,
+            "degradationRate": 1.4,
+            "description": "Kit de 150hp. 8 segundos de boost brutal."
+        },
+        {
+            "id": 704,
+            "name": "NOS Pro Race",
+            "category": "NITRO",
+            "price": 8500,
+            "weight": 65.0,
+            "nitroDuration": 10.0,
+            "nitroBoost": 2.0,
+            "degradationRate": 1.6,
+            "description": "Kit de 200hp. 10 segundos de boost extremo, pero peso y desgaste alto."
+        }
+    ]
+}

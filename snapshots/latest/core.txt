@@ -1,0 +1,476 @@
+=== CORE ===
+--- build.sh ---
+#!/bin/bash
+
+# ============================================================
+# BUILD & SNAPSHOT - V.E.I.N SPEEDCORE
+# ============================================================
+
+SNAPSHOT_DIR="snapshots"
+DEBUG_DIR="DEBUG"
+ARCHIVE_DIR="$SNAPSHOT_DIR/archive"
+LATEST_DIR="$SNAPSHOT_DIR/latest"
+
+mkdir -p "$DEBUG_DIR"
+mkdir -p "$ARCHIVE_DIR"
+mkdir -p "$LATEST_DIR"
+
+TIMESTAMP=$(date +"%Y-%m-%d_%H-%M-%S")
+
+# ============================================================
+# 1. COMPILAR
+# ============================================================
+INCLUDES="-Iinclude/core -Iinclude/gameplay -Iinclude/systems -Iinclude/ui -Iextern/raylib"
+SOURCES="src/core/*.c src/gameplay/*.c src/systems/*.c src/ui/*.c"
+LIBS="extern/raylib/libraylib.a -lGL -lm -lpthread -ldl -lrt -lX11 -lXcursor -lXinerama -lXrandr"
+COMPILE_OUTPUT=$(gcc $SOURCES $INCLUDES -std=c99 -O2 -o vein $LIBS 2>COMPILE_OUTPUT=$(gcc $SOURCES $INCLUDES -o vein $LIBS 2>&1)1)
+COMPILE_STATUS=$?
+
+# ============================================================
+# 2. SI HAY ERROR - GUARDAR SNAPSHOT DE ERROR
+# ============================================================
+if [ $COMPILE_STATUS -ne 0 ]; then
+    ERROR_FILE="$DEBUG_DIR/error_$TIMESTAMP.txt"
+    
+    {
+        echo "COMPILACIÓN: $TIMESTAMP"
+        echo "ESTADO: FALLIDA"
+        echo ""
+        echo "============================================================"
+        echo "ERRORES DE COMPILACIÓN:"
+        echo "============================================================"
+        echo "$COMPILE_OUTPUT"
+        echo ""
+        echo "============================================================"
+        echo "ARCHIVOS CON ERRORES Y SCRIPT DE BUILD:"
+        echo "============================================================"
+        
+        # Extraer nombres de archivo del error
+        ERROR_FILES=$(echo "$COMPILE_OUTPUT" | grep -oE '(src|include)/[a-zA-Z0-9_/.-]+\.[ch]' | grep -Evi 'cjson\.(c|h)' | sort -u)
+        
+        # Incluir el build.sh también
+        echo ""
+        echo "--- build.sh ---"
+        cat "$0"
+        
+        for file in $ERROR_FILES; do
+            if [ -f "$file" ]; then
+                echo ""
+                echo "RUTA: $(realpath "$file")"
+                echo "LÍNEAS: $(wc -l < "$file")"
+                echo "CONTENIDO:"
+                cat "$file"
+            fi
+        done
+    } > "$ERROR_FILE"
+    
+    echo ""
+    echo "[ERROR] Compilación fallida."
+    echo ""
+    echo "=== RESUMEN DE ERRORES ==="
+    echo "$COMPILE_OUTPUT" | grep "error:" | head -10
+    ERROR_COUNT=$(echo "$COMPILE_OUTPUT" | grep -c "error:")
+    echo "Total errores: $ERROR_COUNT"
+    echo ""
+    echo "[DEBUG] Snapshot de error guardada en: $ERROR_FILE"
+    
+    # Limitar a 50 snapshots de error
+    ls -t "$DEBUG_DIR"/error_*.txt 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
+    echo "[INFO] $(ls "$DEBUG_DIR" 2>/dev/null | grep -c 'error_')/50 snapshots de error en DEBUG/"
+    
+    exit 1
+fi
+
+# ============================================================
+# 3. COMPILACIÓN EXITOSA - GENERAR SNAPSHOTS POR MÓDULO
+# ============================================================
+echo "[OK] Compilación exitosa."
+
+# --- core ---
+{
+    echo "=== CORE ==="
+    echo "--- build.sh ---"
+    cat "$0"
+    for f in src/core/*.c include/core/*.h; do
+        [ -f "$f" ] || continue
+        echo ""
+        echo "--- $(basename $f) ---"
+        cat "$f"
+    done
+} > "$LATEST_DIR/core.txt"
+
+# --- gameplay ---
+{
+    echo "=== GAMEPLAY ==="
+    for f in src/gameplay/*.c include/gameplay/*.h; do
+        [ -f "$f" ] || continue
+        echo ""
+        echo "--- $(basename $f) ---"
+        cat "$f"
+    done
+} > "$LATEST_DIR/gameplay.txt"
+
+# --- systems ---
+{
+    echo "=== SYSTEMS ==="
+    for f in src/systems/*.c include/systems/*.h; do
+        [ -f "$f" ] || continue
+        echo ""
+        echo "--- $(basename $f) ---"
+        cat "$f"
+    done
+} > "$LATEST_DIR/systems.txt"
+
+# --- ui ---
+{
+    echo "=== UI ==="
+    for f in src/ui/*.c include/ui/*.h; do
+        [ -f "$f" ] || continue
+        echo ""
+        echo "--- $(basename $f) ---"
+        cat "$f"
+    done
+} > "$LATEST_DIR/ui.txt"
+
+# --- assets ---
+{
+    echo "=== ASSETS ==="
+    for f in assets/data/cars/*.json assets/data/parts/*.json assets/data/cars_info.json; do
+        [ -f "$f" ] || continue
+        echo ""
+        echo "--- $(basename $f) ---"
+        cat "$f"
+    done
+} > "$LATEST_DIR/assets.txt"
+
+echo "[SNAPSHOT] Módulos actualizados en $LATEST_DIR/"
+
+# ============================================================
+# 4. ARCHIVAR SI HAY CAMBIOS
+# ============================================================
+CHANGED=false
+for mod in core gameplay systems ui assets; do
+    if [ -f "$LATEST_DIR/$mod.txt" ]; then
+        if [ ! -f "$ARCHIVE_DIR/latest/$mod.txt" ] || \
+           ! diff -q "$LATEST_DIR/$mod.txt" "$ARCHIVE_DIR/latest/$mod.txt" > /dev/null 2>&1; then
+            CHANGED=true
+            break
+        fi
+    fi
+done
+
+if $CHANGED; then
+    ARCHIVE_TIMESTAMP="$ARCHIVE_DIR/$TIMESTAMP"
+    mkdir -p "$ARCHIVE_TIMESTAMP"
+    cp "$LATEST_DIR"/*.txt "$ARCHIVE_TIMESTAMP/"
+    echo "[ARCHIVE] Backup completo guardado en $ARCHIVE_TIMESTAMP"
+    
+    # Actualizar enlace simbólico "latest"
+    rm -f "$ARCHIVE_DIR/latest"
+    ln -sf "$TIMESTAMP" "$ARCHIVE_DIR/latest"
+else
+    echo "[SNAPSHOT] Sin cambios respecto al último backup."
+fi
+
+# Limitar a 50 archives históricos
+ls -dt "$ARCHIVE_DIR"/*/ 2>/dev/null | tail -n +51 | xargs rm -rf 2>/dev/null
+echo "[INFO] $(ls -1d "$ARCHIVE_DIR"/*/ 2>/dev/null | wc -l) archivos históricos"
+
+# ============================================================
+# 5. EJECUTAR
+# ============================================================
+echo "[OK] Ejecutando V.E.I.N Speedcore..."
+./vein
+
+--- config.c ---
+#include "config.h"
+#include "raylib.h"
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#define CONFIG_FILE "vein_config.ini"
+
+static void SetDefaults(GameConfig *cfg) {
+    cfg->screenWidth = 800;
+    cfg->screenHeight = 600;
+    cfg->fullscreen = false;
+    cfg->vsync = true;
+    cfg->fpsCap = 85;
+    cfg->uiScale = 100;
+    cfg->keyAccelerate = KEY_W;
+    cfg->keyBrake = KEY_S;
+    cfg->keyLeft = KEY_A;
+    cfg->keyRight = KEY_D;
+    cfg->keyHandbrake = KEY_SPACE;
+    cfg->keyNitro = KEY_LEFT_SHIFT;
+}
+
+static char* FindIniValue(const char *iniText, const char *section, const char *key) {
+    if (iniText == NULL) return NULL;
+    char searchSection[128];
+    snprintf(searchSection, sizeof(searchSection), "[%s]", section);
+    const char *ptr = strstr(iniText, searchSection);
+    if (ptr == NULL) return NULL;
+    char searchKey[128];
+    snprintf(searchKey, sizeof(searchKey), "%s=", key);
+    ptr = strstr(ptr, searchKey);
+    if (ptr == NULL) return NULL;
+    ptr += strlen(searchKey);
+    static char value[256];
+    int i = 0;
+    while (*ptr && *ptr != '\n' && *ptr != '\r' && i < 255) value[i++] = *ptr++;
+    value[i] = '\0';
+    while (i > 0 && (value[i-1] == ' ' || value[i-1] == '\t')) value[--i] = '\0';
+    return value;
+}
+
+static int FindIniValueInt(const char *iniText, const char *section, const char *key, int defaultVal) {
+    char *val = FindIniValue(iniText, section, key);
+    if (val == NULL) return defaultVal;
+    return atoi(val);
+}
+
+static int StringToKey(const char *str) {
+    if (str == NULL) return KEY_SPACE;
+    if (strcmp(str, "SPACE") == 0) return KEY_SPACE;
+    if (strcmp(str, "ENTER") == 0) return KEY_ENTER;
+    if (strcmp(str, "LSHIFT") == 0) return KEY_LEFT_SHIFT;
+    if (strcmp(str, "RSHIFT") == 0) return KEY_RIGHT_SHIFT;
+    if (strcmp(str, "LCTRL") == 0) return KEY_LEFT_CONTROL;
+    if (strcmp(str, "RCTRL") == 0) return KEY_RIGHT_CONTROL;
+    if (strcmp(str, "LALT") == 0) return KEY_LEFT_ALT;
+    if (strcmp(str, "RALT") == 0) return KEY_RIGHT_ALT;
+    if (strcmp(str, "TAB") == 0) return KEY_TAB;
+    if (strlen(str) == 1) return (int)(unsigned char)str[0];
+    return KEY_SPACE;
+}
+
+static const char* KeyToString(int key) {
+    switch (key) {
+        case KEY_SPACE: return "SPACE";
+        case KEY_ENTER: return "ENTER";
+        case KEY_LEFT_SHIFT: return "LSHIFT";
+        case KEY_RIGHT_SHIFT: return "RSHIFT";
+        case KEY_LEFT_CONTROL: return "LCTRL";
+        case KEY_RIGHT_CONTROL: return "RCTRL";
+        case KEY_LEFT_ALT: return "LALT";
+        case KEY_RIGHT_ALT: return "RALT";
+        case KEY_TAB: return "TAB";
+    }
+    if (key >= 32 && key <= 126) {
+        static char letter[2] = {0};
+        letter[0] = (char)key;
+        return letter;
+    }
+    return "SPACE";
+}
+
+void LoadConfig(GameConfig *cfg) {
+    SetDefaults(cfg);
+    if (!FileExists(CONFIG_FILE)) { SaveConfig(cfg); return; }
+    char *iniText = LoadFileText(CONFIG_FILE);
+    if (iniText == NULL) { SaveConfig(cfg); return; }
+    cfg->screenWidth = FindIniValueInt(iniText, "Video", "resolution_width", cfg->screenWidth);
+    cfg->screenHeight = FindIniValueInt(iniText, "Video", "resolution_height", cfg->screenHeight);
+    cfg->fullscreen = FindIniValueInt(iniText, "Video", "fullscreen", 0) == 1;
+    cfg->vsync = FindIniValueInt(iniText, "Video", "vsync", 1) == 1;
+    cfg->fpsCap = FindIniValueInt(iniText, "Video", "fpscap", cfg->fpsCap);
+    cfg->uiScale = FindIniValueInt(iniText, "Video", "uiscale", 100);
+    char *val;
+    val = FindIniValue(iniText, "Controls", "accelerate"); if (val) cfg->keyAccelerate = StringToKey(val);
+    val = FindIniValue(iniText, "Controls", "brake"); if (val) cfg->keyBrake = StringToKey(val);
+    val = FindIniValue(iniText, "Controls", "left"); if (val) cfg->keyLeft = StringToKey(val);
+    val = FindIniValue(iniText, "Controls", "right"); if (val) cfg->keyRight = StringToKey(val);
+    val = FindIniValue(iniText, "Controls", "handbrake"); if (val) cfg->keyHandbrake = StringToKey(val);
+    val = FindIniValue(iniText, "Controls", "nitro"); if (val) cfg->keyNitro = StringToKey(val);
+    UnloadFileText(iniText);
+}
+
+void SaveConfig(const GameConfig *cfg) {
+    char buffer[1024];
+    snprintf(buffer, sizeof(buffer),
+        "[Video]\nresolution_width=%d\nresolution_height=%d\nfullscreen=%d\nvsync=%d\nfpscap=%d\nuiscale=%d\n\n[Controls]\naccelerate=%s\nbrake=%s\nleft=%s\nright=%s\nhandbrake=%s\nnitro=%s\n",
+        cfg->screenWidth, cfg->screenHeight, cfg->fullscreen ? 1 : 0, cfg->vsync ? 1 : 0, cfg->fpsCap, cfg->uiScale,
+        KeyToString(cfg->keyAccelerate), KeyToString(cfg->keyBrake), KeyToString(cfg->keyLeft),
+        KeyToString(cfg->keyRight), KeyToString(cfg->keyHandbrake), KeyToString(cfg->keyNitro));
+    SaveFileText(CONFIG_FILE, buffer);
+}
+
+void ApplyConfig(const GameConfig *cfg) {
+    SetWindowSize(cfg->screenWidth, cfg->screenHeight);
+    bool currentlyFullscreen = IsWindowState(FLAG_FULLSCREEN_MODE);
+    if (cfg->fullscreen != currentlyFullscreen) ToggleFullscreen();
+    if (cfg->vsync) SetWindowState(FLAG_VSYNC_HINT);
+    else ClearWindowState(FLAG_VSYNC_HINT);
+    SetTargetFPS(cfg->fpsCap);
+}
+
+--- main.c ---
+#include "raylib.h"
+#include "common.h"
+#include "car.h"
+#include "garage.h"
+#include "input.h"
+#include "options.h"
+#include "menu.h"
+#include "gameplay.h"
+#include "parts.h"
+#include "tuning.h"
+#include "ui_core.h"
+#include "tuning_menu.h"
+#include "config.h"
+#include "track.h"
+
+int main(void) {
+    // 1. Iniciar ventana con valores por defecto
+    SetConfigFlags(FLAG_VSYNC_HINT);
+    InitWindow(800, 600, "V.E.I.N. Speedcore");
+    SetExitKey(KEY_NULL);
+    SetTargetFPS(85);
+
+    // 2. Cargar configuración real (Raylib ya está inicializada)
+    GameConfig config;
+    LoadConfig(&config);
+    ApplyConfig(&config);
+    UI_SetScale(config.uiScale / 100.0f);
+
+    // 3. Inicializar input y aplicar mapeo
+    InitInputSystem();
+    SetActionKey(INPUT_ACCELERATE, config.keyAccelerate);
+    SetActionKey(INPUT_BRAKE,      config.keyBrake);
+    SetActionKey(INPUT_LEFT,       config.keyLeft);
+    SetActionKey(INPUT_RIGHT,      config.keyRight);
+    SetActionKey(INPUT_HANDBRAKE,  config.keyHandbrake);
+    SetActionKey(INPUT_NITRO,      config.keyNitro);
+
+    // 4. Inicializar sistemas
+    InitGarage();
+    InitPartsSystem();
+    InitTuningSystem();
+	InitTestTrack();
+    // 5. Estado inicial
+    GameState currentState = GAME_STATE_MENU;
+    bool devMode = false;
+
+    Car playerCar;
+    InitCarFromJSON(&playerCar, GetSelectedCarFile());
+
+    Camera3D camera = { 0 };
+    camera.position = (Vector3){ 0.0f, 4.0f, -8.0f };
+    camera.target = playerCar.position;
+    camera.up = (Vector3){ 0.0f, 1.0f, 0.0f };
+    camera.fovy = 60.0f;
+    camera.projection = CAMERA_PERSPECTIVE;
+
+    while (!WindowShouldClose()) {
+        UpdateSystemInputs(&devMode);
+        UpdateDeveloperShortcuts(&devMode, &playerCar);
+        float dt = GetFrameTime();
+
+        switch (currentState) {
+            case GAME_STATE_LOGO:     UpdateLogoState(&currentState, dt); break;
+            case GAME_STATE_MENU:     UpdateMenuState(&currentState, &playerCar); break;
+            case GAME_STATE_OPTIONS:  UpdateOptionsMenu(&currentState); break;
+            case GAME_STATE_GAMEPLAY: UpdateGameplayState(&playerCar, &camera, &currentState, dt); break;
+            case GAME_STATE_GARAGE:   UpdateGarageState(&currentState, &playerCar); break;
+            case GAME_STATE_DIALOGUE: UpdateDialogueState(&currentState); break;
+            case GAME_STATE_TUNING:   UpdateTuningMenu(&currentState, &playerCar); break;
+			case GAME_STATE_EXTRAS:     UpdateExtrasState(&currentState); break;
+case GAME_STATE_QUICK_RACE: UpdateQuickRaceState(&currentState); break;
+        }
+
+        BeginDrawing();
+            ClearBackground(BLACK);
+            switch (currentState) {
+                case GAME_STATE_LOGO:     DrawLogoState(); break;
+                case GAME_STATE_MENU:     DrawMenuState(); break;
+                case GAME_STATE_OPTIONS:  DrawOptionsMenu(); break;
+                case GAME_STATE_GAMEPLAY: DrawGameplayState(&camera, &playerCar, GetSelectedCarName(), devMode); break;
+                case GAME_STATE_GARAGE:   DrawGarageState(); break;
+                case GAME_STATE_DIALOGUE: DrawDialogueState(); break;
+                case GAME_STATE_TUNING:   DrawTuningMenu(&playerCar); break;
+				case GAME_STATE_EXTRAS:     DrawExtrasState(); break;
+				case GAME_STATE_QUICK_RACE: DrawQuickRaceState(); break;
+            }
+            DrawFPS(10, 10);
+        EndDrawing();
+    }
+
+    CloseTuningSystem();
+    ClosePartsSystem();
+    CloseGarage();
+    CloseWindow();
+    return 0;
+}
+
+--- common.h ---
+#ifndef COMMON_H
+#define COMMON_H
+
+// ============================================================================
+// 1. CONSTANTES GLOBALES
+// ============================================================================
+// Usamos #define para darle un nombre fijo a un valor. 
+// Si mañana quieres cambiar la resolución, solo la cambias aquí una vez.
+
+#define SCREEN_WIDTH  800
+#define SCREEN_HEIGHT 600
+#define TARGET_FPS    85   // Ajustado a los 85 Hz nativos de tu monitor CRT
+
+// ============================================================================
+// 2. MÁQUINA DE ESTADOS GLOBAL
+// ============================================================================
+// Un 'enum' es una lista de palabras que por dentro valen números (0, 1, 2...).
+// Nos sirve para que el código sea fácil de leer en vez de usar números sueltos.
+
+typedef enum GameState {
+    GAME_STATE_LOGO,
+    GAME_STATE_MENU,
+    GAME_STATE_OPTIONS,
+    GAME_STATE_GAMEPLAY,
+    GAME_STATE_GARAGE,
+    GAME_STATE_DIALOGUE,
+    GAME_STATE_TUNING,
+    GAME_STATE_EXTRAS,
+    GAME_STATE_QUICK_RACE
+} GameState;
+
+
+#endif // COMMON_H
+
+--- config.h ---
+#ifndef CONFIG_H
+#define CONFIG_H
+
+#include <stdbool.h>
+
+// Estructura de configuración
+typedef struct {
+    // Video
+    int screenWidth;
+    int screenHeight;
+    bool fullscreen;
+    bool vsync;
+    int fpsCap;
+    int uiScale; 
+    
+    // Controles
+    int keyAccelerate;
+    int keyBrake;
+    int keyLeft;
+    int keyRight;
+    int keyHandbrake;
+    int keyNitro;
+} GameConfig;
+
+// Carga configuración desde vein_config.ini. Si no existe, crea uno con defaults.
+void LoadConfig(GameConfig *cfg);
+
+// Guarda configuración actual a vein_config.ini
+void SaveConfig(const GameConfig *cfg);
+
+// Aplica la configuración cargada al sistema (ventana, input, etc.)
+void ApplyConfig(const GameConfig *cfg);
+
+#endif

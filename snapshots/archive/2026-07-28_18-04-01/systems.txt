@@ -1,0 +1,2281 @@
+=== SYSTEMS ===
+
+--- cJSON.c ---
+#include <string.h>
+#include <stdio.h>
+#include <math.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <ctype.h>
+#include <float.h>
+#include "cJSON.h"
+
+#ifdef true
+#undef true
+#endif
+#define true ((cJSON_bool)1)
+
+#ifdef false
+#undef false
+#endif
+#define false ((cJSON_bool)0)
+
+#ifndef isinf
+#define isinf(d) (isnan((d - d)) && !isnan(d))
+#endif
+#ifndef isnan
+#define isnan(d) (d != d)
+#endif
+
+#ifndef NAN
+#ifdef _WIN32
+#define NAN sqrt(-1.0)
+#else
+#define NAN 0.0/0.0
+#endif
+#endif
+
+typedef struct {
+    const unsigned char *json;
+    size_t position;
+} error;
+static error global_error = { NULL, 0 };
+
+typedef struct internal_hooks {
+    void *(CJSON_CDECL *allocate)(size_t size);
+    void (CJSON_CDECL *deallocate)(void *pointer);
+    void *(CJSON_CDECL *reallocate)(void *pointer, size_t size);
+} internal_hooks;
+
+#if defined(_MSC_VER)
+static void * CJSON_CDECL internal_malloc(size_t size) { return malloc(size); }
+static void CJSON_CDECL internal_free(void *pointer) { free(pointer); }
+static void * CJSON_CDECL internal_realloc(void *pointer, size_t size) { return realloc(pointer, size); }
+#else
+#define internal_malloc malloc
+#define internal_free free
+#define internal_realloc realloc
+#endif
+
+static internal_hooks global_hooks = { internal_malloc, internal_free, internal_realloc };
+
+CJSON_PUBLIC(void) cJSON_InitHooks(cJSON_Hooks* hooks) {
+    if (hooks == NULL) {
+        global_hooks.allocate = malloc;
+        global_hooks.deallocate = free;
+        global_hooks.reallocate = realloc;
+        return;
+    }
+    global_hooks.allocate = (hooks->malloc_fn != NULL) ? hooks->malloc_fn : malloc;
+    global_hooks.deallocate = (hooks->free_fn != NULL) ? hooks->free_fn : free;
+    global_hooks.reallocate = NULL;
+    if ((global_hooks.allocate == malloc) && (global_hooks.deallocate == free)) {
+        global_hooks.reallocate = realloc;
+    }
+}
+
+static cJSON *cJSON_New_Item(const internal_hooks * const hooks) {
+    cJSON* node = (cJSON*)hooks->allocate(sizeof(cJSON));
+    if (node) memset(node, '\0', sizeof(cJSON));
+    return node;
+}
+
+CJSON_PUBLIC(void) cJSON_Delete(cJSON *item) {
+    cJSON *next = NULL;
+    while (item != NULL) {
+        next = item->next;
+        if (!(item->type & cJSON_IsReference) && (item->child != NULL)) {
+            cJSON_Delete(item->child);
+        }
+        if (!(item->type & cJSON_IsReference) && (item->valuestring != NULL)) {
+            global_hooks.deallocate(item->valuestring);
+        }
+        if (!(item->type & cJSON_StringIsConst) && (item->string != NULL)) {
+            global_hooks.deallocate(item->string);
+        }
+        global_hooks.deallocate(item);
+        item = next;
+    }
+}
+
+static unsigned char* cJSON_strdup(const unsigned char* string, const internal_hooks * const hooks) {
+    size_t length = 0;
+    unsigned char *copy = NULL;
+    if (string == NULL) return NULL;
+    length = strlen((const char*)string) + sizeof("");
+    copy = (unsigned char*)hooks->allocate(length);
+    if (copy == NULL) return NULL;
+    memcpy(copy, string, length);
+    return copy;
+}
+
+CJSON_PUBLIC(char *) cJSON_GetStringValue(const cJSON * const item) {
+    if (!cJSON_IsString(item)) return NULL;
+    return item->valuestring;
+}
+
+CJSON_PUBLIC(double) cJSON_GetNumberValue(const cJSON * const item) {
+    if (!cJSON_IsNumber(item)) return (double)NAN;
+    return item->valuedouble;
+}
+
+typedef struct {
+    const unsigned char *content;
+    size_t length;
+    size_t offset;
+    size_t depth;
+    internal_hooks hooks;
+} parse_buffer;
+
+#define can_read(buffer, size) ((buffer != NULL) && (((buffer)->offset + size) <= (buffer)->length))
+#define can_access_at_index(buffer, index) ((buffer != NULL) && (((buffer)->offset + index) < (buffer)->length))
+#define cannot_access_at_index(buffer, index) (!can_access_at_index(buffer, index))
+#define buffer_at_offset(buffer) ((buffer)->content + (buffer)->offset)
+
+static cJSON_bool parse_number(cJSON * const item, parse_buffer * const input_buffer) {
+    double number = 0;
+    unsigned char *after_end = NULL;
+    unsigned char *number_c_string;
+    size_t i = 0;
+    size_t number_string_length = 0;
+    cJSON_bool has_decimal_point = false;
+
+    if ((input_buffer == NULL) || (input_buffer->content == NULL)) return false;
+
+    for (i = 0; can_access_at_index(input_buffer, i); i++) {
+        switch (buffer_at_offset(input_buffer)[i]) {
+            case '0': case '1': case '2': case '3': case '4':
+            case '5': case '6': case '7': case '8': case '9':
+            case '+': case '-': case 'e': case 'E':
+                number_string_length++;
+                break;
+            case '.':
+                number_string_length++;
+                has_decimal_point = true;
+                break;
+            default:
+                goto loop_end;
+        }
+    }
+loop_end:
+    number_c_string = (unsigned char *) input_buffer->hooks.allocate(number_string_length + 1);
+    if (number_c_string == NULL) return false;
+    memcpy(number_c_string, buffer_at_offset(input_buffer), number_string_length);
+    number_c_string[number_string_length] = '\0';
+
+    number = strtod((const char*)number_c_string, (char**)&after_end);
+    if (number_c_string == after_end) {
+        input_buffer->hooks.deallocate(number_c_string);
+        return false;
+    }
+
+    item->valuedouble = number;
+    if (number >= INT_MAX) item->valueint = INT_MAX;
+    else if (number <= (double)INT_MIN) item->valueint = INT_MIN;
+    else item->valueint = (int)number;
+
+    item->type = cJSON_Number;
+    input_buffer->offset += (size_t)(after_end - number_c_string);
+    input_buffer->hooks.deallocate(number_c_string);
+    return true;
+}
+
+static unsigned parse_hex4(const unsigned char * const input) {
+    unsigned int h = 0;
+    size_t i = 0;
+    for (i = 0; i < 4; i++) {
+        if ((input[i] >= '0') && (input[i] <= '9')) h += (unsigned int) input[i] - '0';
+        else if ((input[i] >= 'A') && (input[i] <= 'F')) h += (unsigned int) 10 + input[i] - 'A';
+        else if ((input[i] >= 'a') && (input[i] <= 'f')) h += (unsigned int) 10 + input[i] - 'a';
+        else return 0;
+        if (i < 3) h = h << 4;
+    }
+    return h;
+}
+
+static unsigned char utf16_literal_to_utf8(const unsigned char * const input_pointer, const unsigned char * const input_end, unsigned char **output_pointer) {
+    long unsigned int codepoint = 0;
+    unsigned int first_code = 0;
+    const unsigned char *first_sequence = input_pointer;
+    unsigned char utf8_length = 0;
+    unsigned char utf8_position = 0;
+    unsigned char sequence_length = 0;
+    unsigned char first_byte_mark = 0;
+
+    if ((input_end - first_sequence) < 6) goto fail;
+    first_code = parse_hex4(first_sequence + 2);
+    if (((first_code >= 0xDC00) && (first_code <= 0xDFFF))) goto fail;
+
+    if ((first_code >= 0xD800) && (first_code <= 0xDBFF)) {
+        const unsigned char *second_sequence = first_sequence + 6;
+        unsigned int second_code = 0;
+        sequence_length = 12;
+        if ((input_end - second_sequence) < 6) goto fail;
+        if ((second_sequence[0] != '\\') || (second_sequence[1] != 'u')) goto fail;
+        second_code = parse_hex4(second_sequence + 2);
+        if ((second_code < 0xDC00) || (second_code > 0xDFFF)) goto fail;
+        codepoint = 0x10000 + (((first_code & 0x3FF) << 10) | (second_code & 0x3FF));
+    } else {
+        sequence_length = 6;
+        codepoint = first_code;
+    }
+
+    if (codepoint < 0x80) utf8_length = 1;
+    else if (codepoint < 0x800) { utf8_length = 2; first_byte_mark = 0xC0; }
+    else if (codepoint < 0x10000) { utf8_length = 3; first_byte_mark = 0xE0; }
+    else if (codepoint <= 0x10FFFF) { utf8_length = 4; first_byte_mark = 0xF0; }
+    else goto fail;
+
+    for (utf8_position = (unsigned char)(utf8_length - 1); utf8_position > 0; utf8_position--) {
+        (*output_pointer)[utf8_position] = (unsigned char)((codepoint | 0x80) & 0xBF);
+        codepoint >>= 6;
+    }
+    if (utf8_length > 1) (*output_pointer)[0] = (unsigned char)((codepoint | first_byte_mark) & 0xFF);
+    else (*output_pointer)[0] = (unsigned char)(codepoint & 0x7F);
+    *output_pointer += utf8_length;
+    return sequence_length;
+
+fail:
+    return 0;
+}
+
+static cJSON_bool parse_string(cJSON * const item, parse_buffer * const input_buffer) {
+    const unsigned char *input_pointer = buffer_at_offset(input_buffer) + 1;
+    const unsigned char *input_end = buffer_at_offset(input_buffer) + 1;
+    unsigned char *output_pointer = NULL;
+    unsigned char *output = NULL;
+
+    if (buffer_at_offset(input_buffer)[0] != '\"') goto fail;
+
+    {
+        size_t allocation_length = 0;
+        size_t skipped_bytes = 0;
+        while (((size_t)(input_end - input_buffer->content) < input_buffer->length) && (*input_end != '\"')) {
+            if (input_end[0] == '\\') {
+                if ((size_t)(input_end + 1 - input_buffer->content) >= input_buffer->length) goto fail;
+                skipped_bytes++;
+                input_end++;
+            }
+            input_end++;
+        }
+        if (((size_t)(input_end - input_buffer->content) >= input_buffer->length) || (*input_end != '\"')) goto fail;
+        allocation_length = (size_t) (input_end - buffer_at_offset(input_buffer)) - skipped_bytes;
+        output = (unsigned char*)input_buffer->hooks.allocate(allocation_length + sizeof(""));
+        if (output == NULL) goto fail;
+    }
+
+    output_pointer = output;
+    while (input_pointer < input_end) {
+        if (*input_pointer != '\\') {
+            *output_pointer++ = *input_pointer++;
+        } else {
+            unsigned char sequence_length = 2;
+            if ((input_end - input_pointer) < 1) goto fail;
+            switch (input_pointer[1]) {
+                case 'b': *output_pointer++ = '\b'; break;
+                case 'f': *output_pointer++ = '\f'; break;
+                case 'n': *output_pointer++ = '\n'; break;
+                case 'r': *output_pointer++ = '\r'; break;
+                case 't': *output_pointer++ = '\t'; break;
+                case '\"': case '\\': case '/': *output_pointer++ = input_pointer[1]; break;
+                case 'u':
+                    sequence_length = utf16_literal_to_utf8(input_pointer, input_end, &output_pointer);
+                    if (sequence_length == 0) goto fail;
+                    break;
+                default: goto fail;
+            }
+            input_pointer += sequence_length;
+        }
+    }
+    *output_pointer = '\0';
+    item->type = cJSON_String;
+    item->valuestring = (char*)output;
+    input_buffer->offset = (size_t) (input_end - input_buffer->content);
+    input_buffer->offset++;
+    return true;
+
+fail:
+    if (output != NULL) {
+        input_buffer->hooks.deallocate(output);
+    }
+    if (input_pointer != NULL) {
+        input_buffer->offset = (size_t)(input_pointer - input_buffer->content);
+    }
+    return false;
+}
+
+static parse_buffer *buffer_skip_whitespace(parse_buffer * const buffer) {
+    if ((buffer == NULL) || (buffer->content == NULL)) return NULL;
+    if (cannot_access_at_index(buffer, 0)) return buffer;
+    while (can_access_at_index(buffer, 0) && (buffer_at_offset(buffer)[0] <= 32)) buffer->offset++;
+    if (buffer->offset == buffer->length) buffer->offset--;
+    return buffer;
+}
+
+static parse_buffer *skip_utf8_bom(parse_buffer * const buffer) {
+    if ((buffer == NULL) || (buffer->content == NULL) || (buffer->offset != 0)) return NULL;
+    if (can_access_at_index(buffer, 4) && (strncmp((const char*)buffer_at_offset(buffer), "\xEF\xBB\xBF", 3) == 0)) {
+        buffer->offset += 3;
+    }
+    return buffer;
+}
+
+static cJSON_bool parse_value(cJSON * const item, parse_buffer * const input_buffer);
+static cJSON_bool parse_array(cJSON * const item, parse_buffer * const input_buffer);
+static cJSON_bool parse_object(cJSON * const item, parse_buffer * const input_buffer);
+
+CJSON_PUBLIC(cJSON *) cJSON_Parse(const char *value) {
+    parse_buffer buffer = { 0, 0, 0, 0, { 0, 0, 0 } };
+    cJSON *item = NULL;
+
+    global_error.json = NULL;
+    global_error.position = 0;
+
+    if (value == NULL || strlen(value) == 0) goto fail;
+
+    buffer.content = (const unsigned char*)value;
+    buffer.length = strlen(value) + sizeof("");
+    buffer.offset = 0;
+    buffer.hooks = global_hooks;
+
+    item = cJSON_New_Item(&global_hooks);
+    if (item == NULL) goto fail;
+
+    if (!parse_value(item, buffer_skip_whitespace(skip_utf8_bom(&buffer)))) goto fail;
+
+    return item;
+
+fail:
+    if (item != NULL) cJSON_Delete(item);
+    if (value != NULL) {
+        error local_error;
+        local_error.json = (const unsigned char*)value;
+        local_error.position = 0;
+        if (buffer.offset < buffer.length) local_error.position = buffer.offset;
+        else if (buffer.length > 0) local_error.position = buffer.length - 1;
+        global_error = local_error;
+    }
+    return NULL;
+}
+
+static cJSON_bool parse_value(cJSON * const item, parse_buffer * const input_buffer) {
+    if ((input_buffer == NULL) || (input_buffer->content == NULL)) return false;
+
+    if (can_read(input_buffer, 4) && (strncmp((const char*)buffer_at_offset(input_buffer), "null", 4) == 0)) {
+        item->type = cJSON_NULL;
+        input_buffer->offset += 4;
+        return true;
+    }
+    if (can_read(input_buffer, 5) && (strncmp((const char*)buffer_at_offset(input_buffer), "false", 5) == 0)) {
+        item->type = cJSON_False;
+        input_buffer->offset += 5;
+        return true;
+    }
+    if (can_read(input_buffer, 4) && (strncmp((const char*)buffer_at_offset(input_buffer), "true", 4) == 0)) {
+        item->type = cJSON_True;
+        item->valueint = 1;
+        input_buffer->offset += 4;
+        return true;
+    }
+    if (can_access_at_index(input_buffer, 0) && (buffer_at_offset(input_buffer)[0] == '\"')) {
+        return parse_string(item, input_buffer);
+    }
+    if (can_access_at_index(input_buffer, 0) && ((buffer_at_offset(input_buffer)[0] == '-') || ((buffer_at_offset(input_buffer)[0] >= '0') && (buffer_at_offset(input_buffer)[0] <= '9')))) {
+        return parse_number(item, input_buffer);
+    }
+    if (can_access_at_index(input_buffer, 0) && (buffer_at_offset(input_buffer)[0] == '[')) {
+        return parse_array(item, input_buffer);
+    }
+    if (can_access_at_index(input_buffer, 0) && (buffer_at_offset(input_buffer)[0] == '{')) {
+        return parse_object(item, input_buffer);
+    }
+    return false;
+}
+
+static cJSON_bool parse_array(cJSON * const item, parse_buffer * const input_buffer) {
+    cJSON *head = NULL;
+    cJSON *current_item = NULL;
+
+    if (input_buffer->depth >= CJSON_NESTING_LIMIT) return false;
+    input_buffer->depth++;
+
+    if (buffer_at_offset(input_buffer)[0] != '[') goto fail;
+    input_buffer->offset++;
+    buffer_skip_whitespace(input_buffer);
+    if (can_access_at_index(input_buffer, 0) && (buffer_at_offset(input_buffer)[0] == ']')) goto success;
+    if (cannot_access_at_index(input_buffer, 0)) { input_buffer->offset--; goto fail; }
+    input_buffer->offset--;
+
+    do {
+        cJSON *new_item = cJSON_New_Item(&(input_buffer->hooks));
+        if (new_item == NULL) goto fail;
+
+        if (head == NULL) {
+            current_item = head = new_item;
+        } else {
+            current_item->next = new_item;
+            new_item->prev = current_item;
+            current_item = new_item;
+        }
+
+        input_buffer->offset++;
+        buffer_skip_whitespace(input_buffer);
+        if (!parse_value(current_item, input_buffer)) goto fail;
+        buffer_skip_whitespace(input_buffer);
+    } while (can_access_at_index(input_buffer, 0) && (buffer_at_offset(input_buffer)[0] == ','));
+
+    if (cannot_access_at_index(input_buffer, 0) || buffer_at_offset(input_buffer)[0] != ']') goto fail;
+
+success:
+    input_buffer->depth--;
+    if (head != NULL) head->prev = current_item;
+    item->type = cJSON_Array;
+    item->child = head;
+    input_buffer->offset++;
+    return true;
+
+fail:
+    if (head != NULL) cJSON_Delete(head);
+    return false;
+}
+
+static cJSON_bool parse_object(cJSON * const item, parse_buffer * const input_buffer) {
+    cJSON *head = NULL;
+    cJSON *current_item = NULL;
+
+    if (input_buffer->depth >= CJSON_NESTING_LIMIT) return false;
+    input_buffer->depth++;
+
+    if (cannot_access_at_index(input_buffer, 0) || (buffer_at_offset(input_buffer)[0] != '{')) goto fail;
+    input_buffer->offset++;
+    buffer_skip_whitespace(input_buffer);
+    if (can_access_at_index(input_buffer, 0) && (buffer_at_offset(input_buffer)[0] == '}')) goto success;
+    if (cannot_access_at_index(input_buffer, 0)) { input_buffer->offset--; goto fail; }
+    input_buffer->offset--;
+
+    do {
+        cJSON *new_item = cJSON_New_Item(&(input_buffer->hooks));
+        if (new_item == NULL) goto fail;
+
+        if (head == NULL) {
+            current_item = head = new_item;
+        } else {
+            current_item->next = new_item;
+            new_item->prev = current_item;
+            current_item = new_item;
+        }
+
+        if (cannot_access_at_index(input_buffer, 1)) goto fail;
+        input_buffer->offset++;
+        buffer_skip_whitespace(input_buffer);
+        if (!parse_string(current_item, input_buffer)) goto fail;
+        buffer_skip_whitespace(input_buffer);
+
+        current_item->string = current_item->valuestring;
+        current_item->valuestring = NULL;
+
+        if (cannot_access_at_index(input_buffer, 0) || (buffer_at_offset(input_buffer)[0] != ':')) goto fail;
+        input_buffer->offset++;
+        buffer_skip_whitespace(input_buffer);
+        if (!parse_value(current_item, input_buffer)) goto fail;
+        buffer_skip_whitespace(input_buffer);
+    } while (can_access_at_index(input_buffer, 0) && (buffer_at_offset(input_buffer)[0] == ','));
+
+    if (cannot_access_at_index(input_buffer, 0) || (buffer_at_offset(input_buffer)[0] != '}')) goto fail;
+
+success:
+    input_buffer->depth--;
+    if (head != NULL) head->prev = current_item;
+    item->type = cJSON_Object;
+    item->child = head;
+    input_buffer->offset++;
+    return true;
+
+fail:
+    if (head != NULL) cJSON_Delete(head);
+    return false;
+}
+
+CJSON_PUBLIC(int) cJSON_GetArraySize(const cJSON *array) {
+    cJSON *child = NULL;
+    size_t size = 0;
+    if (array == NULL) return 0;
+    child = array->child;
+    while(child != NULL) { size++; child = child->next; }
+    return (int)size;
+}
+
+static cJSON* get_array_item(const cJSON *array, size_t index) {
+    cJSON *current_child = NULL;
+    if (array == NULL) return NULL;
+    current_child = array->child;
+    while ((current_child != NULL) && (index > 0)) { index--; current_child = current_child->next; }
+    return current_child;
+}
+
+CJSON_PUBLIC(cJSON *) cJSON_GetArrayItem(const cJSON *array, int index) {
+    if (index < 0) return NULL;
+    return get_array_item(array, (size_t)index);
+}
+
+static int case_insensitive_strcmp(const unsigned char *string1, const unsigned char *string2) {
+    if ((string1 == NULL) || (string2 == NULL)) return 1;
+    if (string1 == string2) return 0;
+    for(; tolower(*string1) == tolower(*string2); (void)string1++, string2++) {
+        if (*string1 == '\0') return 0;
+    }
+    return tolower(*string1) - tolower(*string2);
+}
+
+static cJSON *get_object_item(const cJSON * const object, const char * const name, const cJSON_bool case_sensitive) {
+    cJSON *current_element = NULL;
+    if ((object == NULL) || (name == NULL)) return NULL;
+    current_element = object->child;
+    if (case_sensitive) {
+        while ((current_element != NULL) && (current_element->string != NULL) && (strcmp(name, current_element->string) != 0)) {
+            current_element = current_element->next;
+        }
+    } else {
+        while ((current_element != NULL) && (case_insensitive_strcmp((const unsigned char*)name, (const unsigned char*)(current_element->string)) != 0)) {
+            current_element = current_element->next;
+        }
+    }
+    if ((current_element == NULL) || (current_element->string == NULL)) return NULL;
+    return current_element;
+}
+
+CJSON_PUBLIC(cJSON *) cJSON_GetObjectItem(const cJSON * const object, const char * const string) {
+    return get_object_item(object, string, false);
+}
+
+CJSON_PUBLIC(cJSON *) cJSON_GetObjectItemCaseSensitive(const cJSON * const object, const char * const string) {
+    return get_object_item(object, string, true);
+}
+
+// Funciones de verificación de tipo
+CJSON_PUBLIC(cJSON_bool) cJSON_IsInvalid(const cJSON * const item) { return (item == NULL) ? false : (item->type & 0xFF) == cJSON_Invalid; }
+CJSON_PUBLIC(cJSON_bool) cJSON_IsFalse(const cJSON * const item) { return (item == NULL) ? false : (item->type & 0xFF) == cJSON_False; }
+CJSON_PUBLIC(cJSON_bool) cJSON_IsTrue(const cJSON * const item) { return (item == NULL) ? false : (item->type & 0xff) == cJSON_True; }
+CJSON_PUBLIC(cJSON_bool) cJSON_IsBool(const cJSON * const item) { return (item == NULL) ? false : (item->type & (cJSON_True | cJSON_False)) != 0; }
+CJSON_PUBLIC(cJSON_bool) cJSON_IsNull(const cJSON * const item) { return (item == NULL) ? false : (item->type & 0xFF) == cJSON_NULL; }
+CJSON_PUBLIC(cJSON_bool) cJSON_IsNumber(const cJSON * const item) { return (item == NULL) ? false : (item->type & 0xFF) == cJSON_Number; }
+CJSON_PUBLIC(cJSON_bool) cJSON_IsString(const cJSON * const item) { return (item == NULL) ? false : (item->type & 0xFF) == cJSON_String; }
+CJSON_PUBLIC(cJSON_bool) cJSON_IsArray(const cJSON * const item) { return (item == NULL) ? false : (item->type & 0xFF) == cJSON_Array; }
+CJSON_PUBLIC(cJSON_bool) cJSON_IsObject(const cJSON * const item) { return (item == NULL) ? false : (item->type & 0xFF) == cJSON_Object; }
+
+// Funciones de creación
+CJSON_PUBLIC(cJSON *) cJSON_CreateNull(void) {
+    cJSON *item = cJSON_New_Item(&global_hooks);
+    if(item) item->type = cJSON_NULL;
+    return item;
+}
+
+CJSON_PUBLIC(cJSON *) cJSON_CreateTrue(void) {
+    cJSON *item = cJSON_New_Item(&global_hooks);
+    if(item) item->type = cJSON_True;
+    return item;
+}
+
+CJSON_PUBLIC(cJSON *) cJSON_CreateFalse(void) {
+    cJSON *item = cJSON_New_Item(&global_hooks);
+    if(item) item->type = cJSON_False;
+    return item;
+}
+
+CJSON_PUBLIC(cJSON *) cJSON_CreateBool(cJSON_bool boolean) {
+    cJSON *item = cJSON_New_Item(&global_hooks);
+    if(item) item->type = boolean ? cJSON_True : cJSON_False;
+    return item;
+}
+
+CJSON_PUBLIC(cJSON *) cJSON_CreateNumber(double num) {
+    cJSON *item = cJSON_New_Item(&global_hooks);
+    if(item) {
+        item->type = cJSON_Number;
+        item->valuedouble = num;
+        if (num >= INT_MAX) item->valueint = INT_MAX;
+        else if (num <= (double)INT_MIN) item->valueint = INT_MIN;
+        else item->valueint = (int)num;
+    }
+    return item;
+}
+
+CJSON_PUBLIC(cJSON *) cJSON_CreateString(const char *string) {
+    cJSON *item = cJSON_New_Item(&global_hooks);
+    if(item) {
+        item->type = cJSON_String;
+        item->valuestring = (char*)cJSON_strdup((const unsigned char*)string, &global_hooks);
+        if(!item->valuestring) { cJSON_Delete(item); return NULL; }
+    }
+    return item;
+}
+
+CJSON_PUBLIC(cJSON *) cJSON_CreateArray(void) {
+    cJSON *item = cJSON_New_Item(&global_hooks);
+    if(item) item->type=cJSON_Array;
+    return item;
+}
+
+CJSON_PUBLIC(cJSON *) cJSON_CreateObject(void) {
+    cJSON *item = cJSON_New_Item(&global_hooks);
+    if (item) item->type = cJSON_Object;
+    return item;
+}
+
+// Funciones de adición
+static void suffix_object(cJSON *prev, cJSON *item) {
+    prev->next = item;
+    item->prev = prev;
+}
+
+static cJSON_bool add_item_to_array(cJSON *array, cJSON *item) {
+    cJSON *child = NULL;
+    if ((item == NULL) || (array == NULL) || (array == item)) return false;
+    child = array->child;
+    if (child == NULL) {
+        array->child = item;
+        item->prev = item;
+        item->next = NULL;
+    } else {
+        if (child->prev) {
+            suffix_object(child->prev, item);
+            array->child->prev = item;
+        }
+    }
+    return true;
+}
+
+CJSON_PUBLIC(cJSON_bool) cJSON_AddItemToArray(cJSON *array, cJSON *item) {
+    return add_item_to_array(array, item);
+}
+
+static cJSON_bool add_item_to_object(cJSON * const object, const char * const string, cJSON * const item, const internal_hooks * const hooks) {
+    char *new_key = NULL;
+    int new_type = cJSON_Invalid;
+
+    if ((object == NULL) || (string == NULL) || (item == NULL) || (object == item)) return false;
+
+    new_key = (char*)cJSON_strdup((const unsigned char*)string, hooks);
+    if (new_key == NULL) return false;
+    new_type = item->type & ~cJSON_StringIsConst;
+
+    if (!(item->type & cJSON_StringIsConst) && (item->string != NULL)) {
+        hooks->deallocate(item->string);
+    }
+    item->string = new_key;
+    item->type = new_type;
+    return add_item_to_array(object, item);
+}
+
+CJSON_PUBLIC(cJSON_bool) cJSON_AddItemToObject(cJSON *object, const char *string, cJSON *item) {
+    return add_item_to_object(object, string, item, &global_hooks);
+}
+
+// Función de comparación (conservada)
+static cJSON_bool compare_double(double a, double b) {
+    double maxVal = fabs(a) > fabs(b) ? fabs(a) : fabs(b);
+    return (fabs(a - b) <= maxVal * DBL_EPSILON);
+}
+
+CJSON_PUBLIC(cJSON_bool) cJSON_Compare(const cJSON * const a, const cJSON * const b, const cJSON_bool case_sensitive) {
+    if ((a == NULL) || (b == NULL) || ((a->type & 0xFF) != (b->type & 0xFF))) return false;
+
+    if (a == b) return true;
+
+    switch (a->type & 0xFF) {
+        case cJSON_False:
+        case cJSON_True:
+        case cJSON_NULL:
+            return true;
+
+        case cJSON_Number:
+            return compare_double(a->valuedouble, b->valuedouble);
+
+        case cJSON_String:
+        case cJSON_Raw:
+            if ((a->valuestring == NULL) || (b->valuestring == NULL)) return false;
+            return strcmp(a->valuestring, b->valuestring) == 0;
+
+        case cJSON_Array: {
+            cJSON *a_element = a->child;
+            cJSON *b_element = b->child;
+            for (; (a_element != NULL) && (b_element != NULL);) {
+                if (!cJSON_Compare(a_element, b_element, case_sensitive)) return false;
+                a_element = a_element->next;
+                b_element = b_element->next;
+            }
+            return (a_element == b_element);
+        }
+
+        case cJSON_Object: {
+            cJSON *a_element = NULL;
+            cJSON *b_element = NULL;
+            for (a_element = a->child; a_element != NULL; a_element = a_element->next) {
+                b_element = get_object_item(b, a_element->string, case_sensitive);
+                if (b_element == NULL) return false;
+                if (!cJSON_Compare(a_element, b_element, case_sensitive)) return false;
+            }
+            for (b_element = b->child; b_element != NULL; b_element = b_element->next) {
+                a_element = get_object_item(a, b_element->string, case_sensitive);
+                if (a_element == NULL) return false;
+                if (!cJSON_Compare(b_element, a_element, case_sensitive)) return false;
+            }
+            return true;
+        }
+
+        default:
+            return false;
+    }
+}
+
+// Memoria
+CJSON_PUBLIC(void *) cJSON_malloc(size_t size) {
+    return global_hooks.allocate(size);
+}
+
+CJSON_PUBLIC(void) cJSON_free(void *object) {
+    global_hooks.deallocate(object);
+}
+
+--- garage.c ---
+#include "garage.h"
+#include "raylib.h"
+#include "cJSON.h"
+#include "input.h"
+#include "tuning.h"
+#include "parts.h"
+#include "ui_core.h"
+#include <math.h>
+#include <string.h>
+#include <stdio.h>
+
+#define MAX_GARAGE_CARS 16
+#define MAX_CAR_INFO 32
+
+typedef struct {
+    char filePath[256];
+    char carName[64];
+    char carId[64];
+    Texture2D preview;
+    bool hasPreview;
+    float cachedMaxSpeed;
+    float cachedAcceleration;
+    float cachedBraking;
+    float cachedTurnSpeed;
+    float cachedWeight;
+    int   cachedDriveType;
+    bool  statsCached;
+} GarageCar;
+
+static GarageCar garageCars[MAX_GARAGE_CARS];
+static int carCount = 0;
+static int selectedCarIndex = 0;
+static CarTuning playerTuning;
+static CarInfo carInfoDB[MAX_CAR_INFO];
+static int carInfoCount = 0;
+static float scrollOffset = 0.0f;
+static bool showingStock = true;
+static bool showHistory = false;  // false = stats, true = historia
+static int menuSelection = 0;
+static int menuOptionCount = 4;
+
+// ============================================================
+// CARGA DE INFORMACIÓN DE COCHES
+// ============================================================
+static void LoadCarInfoDB(void) {
+    carInfoCount = 0;
+    memset(carInfoDB, 0, sizeof(carInfoDB));
+    char *jsonText = LoadFileText("assets/data/cars_info.json");
+    if (jsonText == NULL) return;
+    cJSON *json = cJSON_Parse(jsonText);
+    if (json == NULL) { UnloadFileText(jsonText); return; }
+    cJSON *carsArray = cJSON_GetObjectItem(json, "cars");
+    if (carsArray != NULL && cJSON_IsArray(carsArray)) {
+        int count = cJSON_GetArraySize(carsArray);
+        for (int i = 0; i < count && carInfoCount < MAX_CAR_INFO; i++) {
+            cJSON *carJson = cJSON_GetArrayItem(carsArray, i);
+            if (carJson == NULL) continue;
+            cJSON *item;
+            if ((item = cJSON_GetObjectItem(carJson, "id"))) TextCopy(carInfoDB[carInfoCount].id, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "displayName"))) TextCopy(carInfoDB[carInfoCount].displayName, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "year"))) carInfoDB[carInfoCount].year = item->valueint;
+            if ((item = cJSON_GetObjectItem(carJson, "horsepower"))) carInfoDB[carInfoCount].horsepower = item->valueint;
+            if ((item = cJSON_GetObjectItem(carJson, "description"))) TextCopy(carInfoDB[carInfoCount].description, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "quote"))) TextCopy(carInfoDB[carInfoCount].quote, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "championships"))) TextCopy(carInfoDB[carInfoCount].championships, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "engine"))) TextCopy(carInfoDB[carInfoCount].engine, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "transmission"))) TextCopy(carInfoDB[carInfoCount].transmission, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "weightDist"))) TextCopy(carInfoDB[carInfoCount].weightDist, item->valuestring);
+            carInfoCount++;
+        }
+    }
+    cJSON_Delete(json);
+    UnloadFileText(jsonText);
+}
+
+const CarInfo* GetCarInfo(const char* carId) {
+    for (int i = 0; i < carInfoCount; i++) if (strcmp(carInfoDB[i].id, carId) == 0) return &carInfoDB[i];
+    return NULL;
+}
+
+// ============================================================
+// INICIALIZACIÓN Y LIMPIEZA
+// ============================================================
+void InitGarage(void) {
+    carCount = 0; selectedCarIndex = 0;
+    scrollOffset = 0.0f; showingStock = true; showHistory = false;
+    InitCarTuning(&playerTuning);
+    LoadCarInfoDB();
+    if (DirectoryExists("assets/data/cars")) {
+        FilePathList files = LoadDirectoryFiles("assets/data/cars");
+        for (unsigned int i = 0; i < files.count; i++) {
+            if (!IsFileExtension(files.paths[i], ".json")) continue;
+            if (strcmp(GetFileName(files.paths[i]), "base_car.json") == 0) continue;
+            if (carCount >= MAX_GARAGE_CARS) break;
+            int idx = carCount;
+            memset(&garageCars[idx], 0, sizeof(GarageCar));
+            if (files.paths[i] == NULL || files.paths[i][0] == '\0') continue;
+            TextCopy(garageCars[idx].filePath, files.paths[i]);
+            char *fileText = LoadFileText(files.paths[i]);
+            if (fileText != NULL) {
+                cJSON *json = cJSON_Parse(fileText);
+                if (json != NULL) {
+                    cJSON *idItem = cJSON_GetObjectItem(json, "id");
+                    if (idItem != NULL && cJSON_IsString(idItem)) TextCopy(garageCars[idx].carId, idItem->valuestring);
+                    cJSON *nameItem = cJSON_GetObjectItemCaseSensitive(json, "displayName");
+                    if (nameItem != NULL && cJSON_IsString(nameItem)) TextCopy(garageCars[idx].carName, nameItem->valuestring);
+                    else TextCopy(garageCars[idx].carName, GetFileNameWithoutExt(files.paths[i]));
+                    cJSON_Delete(json);
+                }
+                UnloadFileText(fileText);
+            }
+            Car tempCar; InitCarFromJSON(&tempCar, files.paths[i]);
+            garageCars[idx].cachedMaxSpeed = tempCar.maxSpeed;
+            garageCars[idx].cachedAcceleration = tempCar.acceleration;
+            garageCars[idx].cachedBraking = tempCar.braking;
+            garageCars[idx].cachedTurnSpeed = tempCar.turnSpeed;
+            garageCars[idx].cachedWeight = tempCar.weight;
+            garageCars[idx].cachedDriveType = (int)tempCar.driveType;
+            garageCars[idx].statsCached = true;
+            const char* baseName = GetFileNameWithoutExt(files.paths[i]);
+            char imgPath[512];
+            snprintf(imgPath, sizeof(imgPath), "assets/data/cars/%s.png", baseName);
+            if (FileExists(imgPath)) { garageCars[idx].preview = LoadTexture(imgPath); garageCars[idx].hasPreview = true; }
+            else { snprintf(imgPath, sizeof(imgPath), "assets/data/cars/%s.jpg", baseName); if (FileExists(imgPath)) { garageCars[idx].preview = LoadTexture(imgPath); garageCars[idx].hasPreview = true; } }
+            carCount++;
+        }
+        UnloadDirectoryFiles(files);
+    }
+    if (carCount == 0) { TextCopy(garageCars[0].filePath, "assets/data/cars/integra.json"); TextCopy(garageCars[0].carName, "Vehiculo Base"); carCount = 1; }
+}
+
+void CloseGarage(void) { for (int i = 0; i < carCount; i++) if (garageCars[i].hasPreview) UnloadTexture(garageCars[i].preview); }
+
+const char* GetSelectedCarFile(void) { return garageCars[selectedCarIndex].filePath; }
+const char* GetSelectedCarName(void) {
+    const CarInfo* info = GetCarInfo(garageCars[selectedCarIndex].carId);
+    return (info && info->displayName[0]) ? info->displayName : garageCars[selectedCarIndex].carName;
+}
+CarTuning* GetPlayerTuning(void) { return &playerTuning; }
+
+// ============================================================
+// UPDATE
+// ============================================================
+void UpdateGarageState(GameState *state, Car *playerCar) {
+    if (IsKeyPressed(KEY_TAB)) { showHistory = !showHistory; scrollOffset = 0.0f; }
+
+    // Navegación del menú de acciones (con flechas)
+    if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) {
+        menuSelection = (menuSelection + 1) % menuOptionCount;
+    }
+    if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) {
+        menuSelection = (menuSelection - 1 + menuOptionCount) % menuOptionCount;
+    }
+
+    // Navegación entre STOCK/PROPIOS
+    if (IsMenuLeftPressed()) {
+        showingStock = !showingStock;
+        selectedCarIndex = 0;
+        scrollOffset = 0.0f;
+    }
+    if (IsMenuRightPressed()) {
+        showingStock = !showingStock;
+        selectedCarIndex = 0;
+        scrollOffset = 0.0f;
+    }
+
+    // Navegación entre coches
+    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+        selectedCarIndex = (selectedCarIndex - 1 + carCount) % carCount;
+        scrollOffset = 0.0f;
+    }
+    if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+        selectedCarIndex = (selectedCarIndex + 1) % carCount;
+        scrollOffset = 0.0f;
+    }
+
+    // Acciones del menú
+    if (IsMenuConfirmPressed()) {
+        switch (menuSelection) {
+            case 0: // Tunear
+                if (playerCar->tuning == NULL) {
+                    InitCarTuning(&playerTuning);
+                    LoadCarTuning(&playerTuning, garageCars[selectedCarIndex].carName);
+                    playerCar->tuning = &playerTuning;
+                    ApplyTuningToCar(playerCar, &playerTuning);
+                }
+                *state = GAME_STATE_TUNING;
+                return;
+            case 1: // Probar en pista
+                InitCarFromJSON(playerCar, garageCars[selectedCarIndex].filePath);
+                LoadCarTuning(&playerTuning, garageCars[selectedCarIndex].carName);
+                ResetNitro(&playerTuning);
+                playerCar->tuning = &playerTuning;
+                ApplyTuningToCar(playerCar, &playerTuning);
+                *state = GAME_STATE_GAMEPLAY;
+                return;
+            case 2: // Favorito (placeholder)
+                break;
+            case 3: // Comparar (placeholder)
+                break;
+        }
+    }
+
+    if (IsGameplayExitPressed()) *state = GAME_STATE_MENU;
+}
+
+// ============================================================
+// DRAW PRINCIPAL
+// ============================================================
+// ============================================================
+// DIBUJO DE TEXTO CON SCROLL
+// ============================================================
+static void DrawTextClipped(const char* text, int x, int y, int maxWidth, int maxHeight, int fontSize, Color color, float* scroll) {
+    if (!text || !text[0]) return;
+    float s = UIGetScale();
+    int fs = (int)(fontSize * s);
+    int totalH = 0;
+    const char* p = text; char word[128], line[256]; int lineLen = 0; line[0] = '\0';
+    while (*p) {
+        int wLen = 0;
+        while (*p && *p != ' ' && wLen < 127) word[wLen++] = *p++;
+        word[wLen] = '\0';
+        if (*p == ' ') { word[wLen++] = ' '; word[wLen] = '\0'; p++; }
+        char test[256]; snprintf(test, sizeof(test), "%s%s", line, word);
+        if (MeasureText(test, fs) > maxWidth && lineLen > 0) { totalH += fs + 3; line[0] = '\0'; lineLen = 0; }
+        strcat(line, word); lineLen += wLen;
+    }
+    if (lineLen > 0) totalH += fs + 3;
+    if (totalH > maxHeight) { *scroll += 20.0f * GetFrameTime(); float ms = totalH - maxHeight + 20.0f; if (*scroll > ms) *scroll = -20.0f; }
+    else *scroll = 0.0f;
+    p = text; lineLen = 0; line[0] = '\0'; int drawY = y - (int)(*scroll);
+    while (*p) {
+        int wLen = 0;
+        while (*p && *p != ' ' && wLen < 127) word[wLen++] = *p++;
+        word[wLen] = '\0';
+        if (*p == ' ') { word[wLen++] = ' '; word[wLen] = '\0'; p++; }
+        char test[256]; snprintf(test, sizeof(test), "%s%s", line, word);
+        if (MeasureText(test, fs) > maxWidth && lineLen > 0) {
+            if (drawY + fs >= y && drawY <= y + maxHeight) DrawText(line, x, drawY, fs, color);
+            drawY += fs + 3; line[0] = '\0'; lineLen = 0;
+        }
+        strcat(line, word); lineLen += wLen;
+    }
+    if (lineLen > 0 && drawY + fs >= y && drawY <= y + maxHeight) DrawText(line, x, drawY, fs, color);
+}
+
+void DrawGarageState(void) {
+    UIDrawGarageBackground();
+    float s = UIGetScale();
+    int sw = GetScreenWidth(), sh = GetScreenHeight();
+    float time = (float)GetTime();
+
+    int leftW = (int)(sw * 0.35f);
+    int leftX = (int)(sw * 0.03f);
+    int rightX = leftX + leftW + (int)(sw * 0.02f);
+    int rightW = sw - rightX - leftX;
+    int contentY = (int)(44 * s);
+    int contentH = sh - contentY - (int)(56 * s);
+    
+    // Espacio para la imagen (16:9)
+    int imgAreaH = (int)(contentH * 0.55f);
+    int menuY = contentY + imgAreaH + (int)(8 * s);
+    int menuH = (int)(80 * s);
+    int indicatorY = menuY + menuH + (int)(4 * s);
+    int indicatorH = (int)(24 * s);
+    int arrowsY = contentY + imgAreaH / 2 - (int)(18 * s);
+
+    GarageCar* current = &garageCars[selectedCarIndex];
+    const CarInfo* carInfo = GetCarInfo(current->carId);
+
+    // ============================================================
+    // PANEL IZQUIERDO
+    // ============================================================
+    // Imagen
+    UIPanel imgPanel = { {leftX, contentY, leftW, imgAreaH}, Fade(BLACK, 0.55f), RED, 1.0f };
+    UIDrawPanel(imgPanel);
+    if (current->hasPreview) {
+        float imgW = (float)current->preview.width, imgH = (float)current->preview.height;
+        float scaleX = (float)(leftW - 20) / imgW;
+        float scaleY = (float)(imgAreaH - 20) / imgH;
+        float scale = (scaleX < scaleY) ? scaleX : scaleY;
+        int dw = (int)(imgW * scale), dh = (int)(imgH * scale);
+        DrawTextureEx(current->preview, (Vector2){leftX + (leftW - dw)/2, contentY + (imgAreaH - dh)/2}, 0.0f, scale, WHITE);
+    } else {
+        DrawText("[ SIN PREVIEW ]", leftX + leftW/2 - (int)(70*s), contentY + imgAreaH/2 - (int)(8*s), (int)(14*s), DARKGRAY);
+    }
+
+    // Menú de acciones (navegable con flechas)
+UIPanel menuPanel = { {leftX, menuY, leftW, menuH}, Fade(BLACK, 0.55f), Fade(RED, 0.6f), 1.0f };
+UIDrawPanel(menuPanel);
+int mx = leftX + (int)(12*s), my = menuY + (int)(10*s);
+int menuFont = (int)(13*s);
+const char* menuLabels[] = {"Tunear", "Probar en pista", "Favorito", "Comparar"};
+const char* menuKeys[] = {"[T]", "[ENTER]", "[F]", "[C]"};
+
+for (int i = 0; i < menuOptionCount; i++) {
+    if (i == menuSelection) {
+        DrawRectangle(mx - 2, my - 1, leftW - (int)(8*s), (int)(17*s), Fade(RED, 0.25f));
+        DrawText(">", mx, my, menuFont, GOLD);
+    }
+    Color mc = (i == menuSelection) ? RAYWHITE : LIGHTGRAY;
+    DrawText(menuLabels[i], mx + (int)(14*s), my, menuFont, mc);
+    DrawText(menuKeys[i], mx + leftW - (int)(70*s), my, (int)(10*s), Fade(GOLD, 0.6f));
+    my += (int)(17*s);
+}
+    // Flechas
+    if (carCount > 1) {
+        int arrowOff = (int)(sinf(time * 4.0f) * 4.0f);
+        DrawText("<", leftX - (int)(22*s) + arrowOff, arrowsY, (int)(30*s), GOLD);
+        DrawText(">", leftX + leftW + (int)(2*s) - arrowOff, arrowsY, (int)(30*s), GOLD);
+    }
+
+    // ============================================================
+    // PANEL DERECHO
+    // ============================================================
+    UIPanel rightPanel = { {rightX, contentY, rightW, contentH}, Fade(BLACK, 0.70f), RED, 1.0f };
+    UIDrawPanel(rightPanel);
+    int rx = rightX + (int)(14*s), ry = contentY + (int)(10*s);
+
+    // Nombre + año
+    const char* displayName = carInfo ? carInfo->displayName : current->carName;
+    int year = carInfo ? carInfo->year : 0;
+    DrawText(displayName, rx, ry, (int)(18*s), GOLD);
+    DrawText(TextFormat("%d", year), rx + MeasureText(displayName, (int)(18*s)) + (int)(8*s), ry + (int)(2*s), (int)(14*s), LIGHTGRAY);
+
+    // Specs rápidas
+    ry += (int)(24*s);
+    const char* driveStr = "RWD";
+    if (current->statsCached) { if (current->cachedDriveType == 0) driveStr = "FWD"; else if (current->cachedDriveType == 2) driveStr = "AWD"; }
+    int hp = carInfo ? carInfo->horsepower : 0;
+    DrawText(TextFormat("%s  |  %d HP  |  %.0f kg  |  Max %.0f km/h", driveStr, hp, current->statsCached ? current->cachedWeight : 0.0f, current->statsCached ? current->cachedMaxSpeed * 3.6f : 0.0f),
+             rx, ry, (int)(12*s), LIGHTGRAY);
+
+    if (!showHistory) {
+        // ============================================================
+        // VISTA STATS
+        // ============================================================
+        ry += (int)(22*s);
+        DrawLineEx((Vector2){rx, (float)ry}, (Vector2){rx + rightW - (int)(28*s), (float)ry}, 1.0f, Fade(RED, 0.4f));
+        ry += (int)(8*s);
+        DrawText("PIEZAS INSTALADAS", rx, ry, (int)(12*s), GOLD);
+        ry += (int)(18*s);
+
+        // Lista de piezas
+        const char* catNames[] = {"Motor","Turbo","Transmision","Suspension","Neumaticos","Frenos","ECU","Nitro"};
+        for (int i = 0; i < 8; i++) {
+            int partId = GetInstalledPartId(&playerTuning, (PartCategory)i);
+            const Part* part = GetPartById(partId);
+            const char* partName = part ? part->name : "Stock";
+            DrawText(TextFormat("%s: %s", catNames[i], partName), rx, ry, (int)(11*s), (partId > 0) ? GOLD : Fade(LIGHTGRAY, 0.6f));
+            ry += (int)(15*s);
+        }
+
+        // Barras de stats
+        ry += (int)(6*s);
+        DrawLineEx((Vector2){rx, (float)ry}, (Vector2){rx + rightW - (int)(28*s), (float)ry}, 1.0f, Fade(RED, 0.4f));
+        ry += (int)(8*s);
+        DrawText("ESTADISTICAS", rx, ry, (int)(12*s), GOLD);
+        ry += (int)(18*s);
+
+        if (current->statsCached) {
+            int barW = rightW - (int)(28*s), barH = (int)(7*s);
+            float sp = current->cachedMaxSpeed / 55.0f, ac = current->cachedAcceleration / 12.0f;
+            float br = current->cachedBraking / 12.0f, ha = current->cachedTurnSpeed / 4.0f;
+            float we = 1.0f - (current->cachedWeight / 2000.0f);
+
+            DrawText(TextFormat("VEL  %.0f km/h", current->cachedMaxSpeed * 3.6f), rx, ry, (int)(10*s), LIGHTGRAY);
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), barW - (int)(100*s), barH, Fade(WHITE, 0.1f));
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), (int)((barW - (int)(100*s)) * sp), barH, sp > 0.7f ? GREEN : (sp > 0.4f ? GOLD : RED));
+            ry += (int)(16*s);
+
+            DrawText(TextFormat("ACL  %.1f", current->cachedAcceleration), rx, ry, (int)(10*s), LIGHTGRAY);
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), barW - (int)(100*s), barH, Fade(WHITE, 0.1f));
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), (int)((barW - (int)(100*s)) * ac), barH, ac > 0.7f ? GREEN : (ac > 0.4f ? GOLD : RED));
+            ry += (int)(16*s);
+
+            DrawText(TextFormat("FRN  %.1f", current->cachedBraking), rx, ry, (int)(10*s), LIGHTGRAY);
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), barW - (int)(100*s), barH, Fade(WHITE, 0.1f));
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), (int)((barW - (int)(100*s)) * br), barH, br > 0.7f ? GREEN : (br > 0.4f ? GOLD : RED));
+            ry += (int)(16*s);
+
+            DrawText(TextFormat("MAN  %.1f", current->cachedTurnSpeed), rx, ry, (int)(10*s), LIGHTGRAY);
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), barW - (int)(100*s), barH, Fade(WHITE, 0.1f));
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), (int)((barW - (int)(100*s)) * ha), barH, ha > 0.7f ? GREEN : (ha > 0.4f ? GOLD : RED));
+            ry += (int)(16*s);
+
+            DrawText(TextFormat("LIG  %.0f kg", current->cachedWeight), rx, ry, (int)(10*s), LIGHTGRAY);
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), barW - (int)(100*s), barH, Fade(WHITE, 0.1f));
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), (int)((barW - (int)(100*s)) * we), barH, we > 0.7f ? GREEN : (we > 0.4f ? GOLD : RED));
+        }
+
+        DrawText("[TAB] Ver historia", rightX + rightW - (int)(130*s), contentY + contentH - (int)(18*s), (int)(10*s), Fade(GRAY, 0.6f));
+    } else {
+        // ============================================================
+        // VISTA HISTORIA
+        // ============================================================
+        ry += (int)(22*s);
+        DrawLineEx((Vector2){rx, (float)ry}, (Vector2){rx + rightW - (int)(28*s), (float)ry}, 1.0f, Fade(RED, 0.4f));
+        ry += (int)(8*s);
+        DrawText("HISTORIA", rx, ry, (int)(12*s), GOLD);
+        ry += (int)(18*s);
+
+        const char* desc = carInfo ? carInfo->description : "Sin descripcion.";
+        int textW = rightW - (int)(28*s);
+        int textH = (int)(contentH * 0.45f);
+        DrawTextClipped(desc, rx, ry, textW, textH, 13, Fade(WHITE, 0.8f), &scrollOffset);
+        ry += textH + (int)(8*s);
+
+        DrawLineEx((Vector2){rx, (float)ry}, (Vector2){rx + rightW - (int)(28*s), (float)ry}, 1.0f, Fade(RED, 0.4f));
+        ry += (int)(8*s);
+        DrawText("LOGROS", rx, ry, (int)(12*s), GOLD);
+        ry += (int)(16*s);
+
+        const char* champs = (carInfo && carInfo->championships[0]) ? carInfo->championships : "Sin logros registrados.";
+// Reemplazar ". " por ".\n" para forzar saltos de línea entre campeonatos
+char champsFormatted[512];
+TextCopy(champsFormatted, champs);
+for (int ci = 0; champsFormatted[ci]; ci++) {
+    if (champsFormatted[ci] == '.' && champsFormatted[ci+1] == ' ') {
+        champsFormatted[ci+1] = '\n';
+    }
+}
+DrawTextClipped(champsFormatted, rx, ry, textW, (int)(contentH * 0.2f), 11, Fade(LIGHTGRAY, 0.7f), &scrollOffset);
+        ry += (int)(contentH * 0.2f) + (int)(4*s);
+
+        const char* quote = (carInfo && carInfo->quote[0]) ? carInfo->quote : "";
+        if (quote[0]) {
+            DrawLineEx((Vector2){rx, (float)ry}, (Vector2){rx + rightW - (int)(28*s), (float)ry}, 1.0f, Fade(RED, 0.3f));
+            ry += (int)(4*s);
+            DrawText(quote, rx, ry, (int)(11*s), Fade(GOLD, 0.85f));
+        }
+
+        DrawText("[TAB] Ver estadisticas", rightX + rightW - (int)(150*s), contentY + contentH - (int)(18*s), (int)(10*s), Fade(GRAY, 0.6f));
+    }
+
+    // Pie con texto deslizante contextual
+const char* pieTexts[] = {
+    "TUNEAR: Modifica piezas y mejora tu coche",
+    "PROBAR EN PISTA: Sal a conducir con esta configuracion",
+    "FAVORITO: Marca este coche como favorito",
+    "COMPARAR: Compara stats con otro coche"
+};
+const char* pieText = pieTexts[menuSelection];
+int pieFont = (int)(13*s);
+int pieY = sh - (int)(30*s);
+float pieOffset = fmodf(time * 60.0f, MeasureText(pieText, pieFont) + sw);
+
+DrawRectangle(0, pieY - (int)(6*s), sw, (int)(30*s), Fade(BLACK, 0.8f));
+DrawLine(0, pieY - (int)(6*s), sw, pieY - (int)(6*s), Fade(RED, 0.5f));
+
+for (float px = -MeasureText(pieText, pieFont) + pieOffset; px < sw + MeasureText(pieText, pieFont); px += MeasureText(pieText, pieFont) + (int)(40*s)) {
+    DrawText(pieText, (int)px, pieY, pieFont, Fade(GOLD, 0.8f));
+}
+
+// Indicador de navegación
+DrawText(TextFormat("[%d/%d]", menuSelection+1, menuOptionCount), sw - (int)(50*s), pieY, (int)(10*s), Fade(GRAY, 0.5f));
+}
+
+--- input.c ---
+#include "input.h"
+#include "car.h"
+#include "common.h"
+#include <stddef.h>
+
+static int actionMapping[INPUT_ACTION_COUNT];
+
+void InitInputSystem(void) {
+    actionMapping[INPUT_ACCELERATE] = KEY_W;
+    actionMapping[INPUT_BRAKE]      = KEY_S;
+    actionMapping[INPUT_LEFT]       = KEY_A;
+    actionMapping[INPUT_RIGHT]      = KEY_D;
+    actionMapping[INPUT_HANDBRAKE]  = KEY_SPACE;
+    actionMapping[INPUT_NITRO]      = KEY_LEFT_SHIFT;
+}
+
+int GetActionKey(GameAction action) {
+    if (action < 0 || action >= INPUT_ACTION_COUNT) return 0;
+    return actionMapping[action];
+}
+
+void SetActionKey(GameAction action, int key) {
+    if (action >= 0 && action < INPUT_ACTION_COUNT) {
+        actionMapping[action] = key;
+    }
+}
+
+bool IsActionDown(GameAction action) {
+    return IsKeyDown(actionMapping[action]);
+}
+
+bool IsActionPressed(GameAction action) {
+    return IsKeyPressed(actionMapping[action]);
+}
+
+bool IsMenuUpPressed(void)      { return (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)); }
+bool IsMenuDownPressed(void)    { return (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)); }
+bool IsMenuLeftPressed(void)    { return (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)); }
+bool IsMenuRightPressed(void)   { return (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)); }
+bool IsMenuConfirmPressed(void) { return (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)); }
+
+void UpdateSystemInputs(bool *devMode) {
+    if (IsKeyPressed(KEY_F3)) {
+        *devMode = !(*devMode);
+    }
+}
+
+void UpdateDeveloperShortcuts(bool *devMode, struct Car *playerCar) {
+    if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyDown(KEY_LEFT_SHIFT)) {
+        if (IsKeyPressed(KEY_P)) *devMode = !(*devMode);
+        if (IsKeyPressed(KEY_ONE)) SetTargetFPS(TARGET_FPS);
+        if (IsKeyPressed(KEY_R)) {
+            if (playerCar != NULL) {
+                playerCar->position = (Vector3){ 0.0f, 0.0f, 0.0f };
+                playerCar->speed = 0.0f;
+                playerCar->rotation = 0.0f;
+                playerCar->pitch = 0.0f;
+                playerCar->roll = 0.0f;
+            }
+        }
+    }
+}
+
+bool IsMenuGaragePressed(void)        { return IsKeyPressed(KEY_G); }
+bool IsGameplayExitPressed(void)      { return IsKeyPressed(KEY_ESCAPE); }
+bool IsTriggerDialoguePressed(void)   { return false; }
+bool IsDialogueAdvancePressed(void)   { return IsKeyPressed(KEY_SPACE); }
+bool IsGameplayHandbrakePressed(void) { return IsActionDown(INPUT_HANDBRAKE); }
+bool IsGameplayNitroDown(void)        { return IsActionDown(INPUT_NITRO); }
+
+const char* GetKeyNameStr(int key) {
+    if (key >= KEY_A && key <= KEY_Z) {
+        static char letter[2] = {0};
+        letter[0] = (char)key;
+        return letter;
+    }
+    switch (key) {
+        case KEY_SPACE:        return "ESPACIO";
+        case KEY_ENTER:        return "ENTER";
+        case KEY_UP:           return "ARRIBA";
+        case KEY_DOWN:         return "ABAJO";
+        case KEY_LEFT:         return "IZQUIERDA";
+        case KEY_RIGHT:        return "DERECHA";
+        case KEY_LEFT_SHIFT:   return "L-SHIFT";
+        case KEY_RIGHT_SHIFT:  return "R-SHIFT";
+        case KEY_LEFT_CONTROL: return "L-CTRL";
+        case KEY_RIGHT_CONTROL:return "R-CTRL";
+        case KEY_LEFT_ALT:     return "L-ALT";
+        case KEY_RIGHT_ALT:    return "R-ALT";
+        case KEY_TAB:          return "TAB";
+        case KEY_ZERO:         return "0";
+        case KEY_ONE:          return "1";
+        case KEY_TWO:          return "2";
+        case KEY_THREE:        return "3";
+        case KEY_FOUR:         return "4";
+        case KEY_FIVE:         return "5";
+        case KEY_SIX:          return "6";
+        case KEY_SEVEN:        return "7";
+        case KEY_EIGHT:        return "8";
+        case KEY_NINE:         return "9";
+        case KEY_F1:           return "F1";
+        case KEY_F2:           return "F2";
+        case KEY_F3:           return "F3";
+        case KEY_F4:           return "F4";
+        case KEY_F5:           return "F5";
+        default:               return "OTRA TECLA";
+    }
+}
+
+--- parts.c ---
+#include "parts.h"
+#include "cJSON.h"
+#include "raylib.h"
+#include <string.h>
+#include <stdio.h>
+
+static Part partsDatabase[MAX_PARTS];
+static int partsCount = 0;
+
+static const char* categoryNames[PART_CATEGORY_COUNT] = {
+    "MOTOR", "TURBO", "TRANSMISION", "SUSPENSION",
+    "NEUMATICOS", "FRENOS", "ECU", "NITRO"
+};
+
+static PartCategory ParseCategoryString(const char* str) {
+    if (strcmp(str, "ENGINE") == 0) return PART_CATEGORY_ENGINE;
+    if (strcmp(str, "TURBO") == 0) return PART_CATEGORY_TURBO;
+    if (strcmp(str, "TRANSMISSION") == 0) return PART_CATEGORY_TRANSMISSION;
+    if (strcmp(str, "SUSPENSION") == 0) return PART_CATEGORY_SUSPENSION;
+    if (strcmp(str, "TIRES") == 0) return PART_CATEGORY_TIRES;
+    if (strcmp(str, "BRAKES") == 0) return PART_CATEGORY_BRAKES;
+    if (strcmp(str, "ECU") == 0) return PART_CATEGORY_ECU;
+    if (strcmp(str, "NITRO") == 0) return PART_CATEGORY_NITRO;
+    return PART_CATEGORY_ENGINE;
+}
+
+static void ParsePartFromJSON(cJSON* json, Part* part) {
+    cJSON* item;
+    
+    if ((item = cJSON_GetObjectItem(json, "id"))) part->id = item->valueint;
+    
+    if ((item = cJSON_GetObjectItem(json, "name"))) {
+        if (cJSON_IsString(item)) TextCopy(part->name, item->valuestring);
+    }
+    
+    if ((item = cJSON_GetObjectItem(json, "category"))) {
+        if (cJSON_IsString(item)) part->category = ParseCategoryString(item->valuestring);
+    }
+    
+    if ((item = cJSON_GetObjectItem(json, "price"))) part->price = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "weight"))) part->weight = (float)item->valuedouble;
+    
+    part->accelMultiplier = 1.0f;
+    part->maxSpeedMultiplier = 1.0f;
+    part->gripMultiplier = 1.0f;
+    part->brakingMultiplier = 1.0f;
+    part->handlingMultiplier = 1.0f;
+    part->weightMultiplier = 1.0f;
+    
+    if ((item = cJSON_GetObjectItem(json, "accelMultiplier"))) part->accelMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "maxSpeedMultiplier"))) part->maxSpeedMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "gripMultiplier"))) part->gripMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "brakingMultiplier"))) part->brakingMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "handlingMultiplier"))) part->handlingMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "weightMultiplier"))) part->weightMultiplier = (float)item->valuedouble;
+    
+    part->degradationRate = 1.0f;
+    part->turboLag = 0.0f;
+    part->nitroDuration = 0.0f;
+    part->nitroBoost = 1.0f;
+    
+    if ((item = cJSON_GetObjectItem(json, "degradationRate"))) part->degradationRate = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "turboLag"))) part->turboLag = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "nitroDuration"))) part->nitroDuration = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "nitroBoost"))) part->nitroBoost = (float)item->valuedouble;
+    
+    if ((item = cJSON_GetObjectItem(json, "description"))) {
+        if (cJSON_IsString(item)) TextCopy(part->description, item->valuestring);
+    } else {
+        TextCopy(part->description, "Sin descripcion");
+    }
+    
+    part->owned = false;
+}
+
+// Función auxiliar para cargar un archivo de categoría específico
+static void LoadCategoryFile(const char* filename) {
+    char* fileText = LoadFileText(filename);
+    if (fileText == NULL) {
+        TraceLog(LOG_WARNING, "LoadCategoryFile: No se pudo cargar %s", filename);
+        return;
+    }
+    
+    cJSON* json = cJSON_Parse(fileText);
+    if (json == NULL) {
+        TraceLog(LOG_WARNING, "LoadCategoryFile: JSON invalido en %s", filename);
+        UnloadFileText(fileText);
+        return;
+    }
+    
+    cJSON* partsArray = cJSON_GetObjectItem(json, "parts");
+    if (partsArray == NULL || !cJSON_IsArray(partsArray)) {
+        TraceLog(LOG_WARNING, "LoadCategoryFile: No se encontro array 'parts' en %s", filename);
+        cJSON_Delete(json);
+        UnloadFileText(fileText);
+        return;
+    }
+    
+    int arraySize = cJSON_GetArraySize(partsArray);
+    int loadedCount = 0;
+    
+    for (int i = 0; i < arraySize && partsCount < MAX_PARTS; i++) {
+        cJSON* partJson = cJSON_GetArrayItem(partsArray, i);
+        if (partJson != NULL) {
+            ParsePartFromJSON(partJson, &partsDatabase[partsCount]);
+            partsCount++;
+            loadedCount++;
+        }
+    }
+    
+    cJSON_Delete(json);
+    UnloadFileText(fileText);
+    
+    TraceLog(LOG_INFO, "LoadCategoryFile: %d piezas cargadas desde %s", loadedCount, filename);
+}
+
+void InitPartsSystem(void) {
+    partsCount = 0;
+    memset(partsDatabase, 0, sizeof(partsDatabase));
+    
+    // Cargar cada archivo de categoría por separado
+    LoadCategoryFile("assets/data/parts/engines.json");
+    LoadCategoryFile("assets/data/parts/turbos.json");
+    LoadCategoryFile("assets/data/parts/transmissions.json");
+    LoadCategoryFile("assets/data/parts/suspensions.json");
+    LoadCategoryFile("assets/data/parts/tires.json");
+    LoadCategoryFile("assets/data/parts/brakes.json");
+    LoadCategoryFile("assets/data/parts/ecus.json");
+    LoadCategoryFile("assets/data/parts/nitros.json");
+    
+    TraceLog(LOG_INFO, "InitPartsSystem: Total de %d piezas cargadas", partsCount);
+}
+
+void ClosePartsSystem(void) {}
+
+const Part* GetPartById(int id) {
+    for (int i = 0; i < partsCount; i++) {
+        if (partsDatabase[i].id == id) return &partsDatabase[i];
+    }
+    return NULL;
+}
+
+int GetPartsByCategory(PartCategory category, const Part** outArray, int maxSize) {
+    int count = 0;
+    for (int i = 0; i < partsCount && count < maxSize; i++) {
+        if (partsDatabase[i].category == category) {
+            outArray[count] = &partsDatabase[i];
+            count++;
+        }
+    }
+    return count;
+}
+
+int GetTotalPartsCount(void) { return partsCount; }
+
+const char* GetPartCategoryName(PartCategory category) {
+    if (category >= 0 && category < PART_CATEGORY_COUNT) return categoryNames[category];
+    return "DESCONOCIDO";
+}
+
+void PrintAllParts(void) {
+    TraceLog(LOG_INFO, "=== BASE DE DATOS DE PIEZAS ===");
+    for (int i = 0; i < partsCount; i++) {
+        TraceLog(LOG_INFO, "[%d] %s (%s) - $%.0f - %.1fkg",
+                 partsDatabase[i].id, partsDatabase[i].name,
+                 categoryNames[partsDatabase[i].category],
+                 partsDatabase[i].price, partsDatabase[i].weight);
+    }
+}
+
+--- tuning.c ---
+#include "tuning.h"
+#include "parts.h"
+#include "cJSON.h"
+#include "raylib.h"
+#include "raymath.h"
+#include <string.h>
+#include <stdio.h>
+#include <math.h>
+
+static TuningPreset presets[MAX_PRESETS];
+static int presetCount = 0;
+static char currentCarName[64] = "";
+
+void InitTuningSystem(void) {
+    presetCount = 0;
+    memset(presets, 0, sizeof(presets));
+    memset(currentCarName, 0, sizeof(currentCarName));
+    TraceLog(LOG_INFO, "InitTuningSystem: Sistema de tuning inicializado");
+}
+
+void CloseTuningSystem(void) {
+    TraceLog(LOG_INFO, "CloseTuningSystem: Sistema de tuning cerrado");
+}
+
+void InitCarTuning(CarTuning* tuning) {
+    memset(tuning, 0, sizeof(CarTuning));
+    tuning->nitroRemaining = 100.0f;
+    tuning->nitroActive = false;
+    tuning->currentPreset = -1;
+    
+    tuning->enginePartId = 0;
+    tuning->turboPartId = 0;
+    tuning->transmissionPartId = 0;
+    tuning->suspensionPartId = 0;
+    tuning->tiresPartId = 0;
+    tuning->brakesPartId = 0;
+    tuning->ecuPartId = 0;
+    tuning->nitroSystemId = 0;
+    
+    tuning->wear.engineWear = 0.0f;
+    tuning->wear.turboWear = 0.0f;
+    tuning->wear.transmissionWear = 0.0f;
+    tuning->wear.suspensionWear = 0.0f;
+    tuning->wear.tiresWear = 0.0f;
+    tuning->wear.brakesWear = 0.0f;
+    tuning->wear.ecuWear = 0.0f;
+    tuning->wear.nitroWear = 0.0f;
+}
+
+void ApplyTuningToCar(Car* car, const CarTuning* tuning) {
+    if (car == NULL || tuning == NULL) return;
+    
+    float totalAccelMult = 1.0f;
+    float totalSpeedMult = 1.0f;
+    float totalGripMult = 1.0f;
+    float totalBrakeMult = 1.0f;
+    float totalHandlingMult = 1.0f;
+    float totalWeightAdd = 0.0f;
+    
+    int partIds[] = {
+        tuning->enginePartId, tuning->turboPartId,
+        tuning->transmissionPartId, tuning->suspensionPartId,
+        tuning->tiresPartId, tuning->brakesPartId,
+        tuning->ecuPartId, tuning->nitroSystemId
+    };
+    
+    for (int i = 0; i < 8; i++) {
+        if (partIds[i] > 0) {
+            const Part* part = GetPartById(partIds[i]);
+            if (part != NULL) {
+                totalAccelMult *= part->accelMultiplier;
+                totalSpeedMult *= part->maxSpeedMultiplier;
+                totalGripMult *= part->gripMultiplier;
+                totalBrakeMult *= part->brakingMultiplier;
+                totalHandlingMult *= part->handlingMultiplier;
+                totalWeightAdd += part->weight;
+            }
+        }
+    }
+    
+    // Penalización por desgaste promedio
+    float wearPenalty = 1.0f;
+    float avgWear = (tuning->wear.engineWear + tuning->wear.turboWear +
+                     tuning->wear.transmissionWear + tuning->wear.suspensionWear +
+                     tuning->wear.tiresWear + tuning->wear.brakesWear +
+                     tuning->wear.ecuWear + tuning->wear.nitroWear) / 8.0f;
+    
+    if (avgWear > 0.5f) wearPenalty -= (avgWear - 0.5f) * 0.5f;
+    if (wearPenalty < 0.5f) wearPenalty = 0.5f;
+    
+    car->acceleration *= totalAccelMult * wearPenalty;
+    car->maxSpeed *= totalSpeedMult * wearPenalty;
+    car->friction *= totalGripMult * wearPenalty;
+    car->braking *= totalBrakeMult * wearPenalty;  // CORREGIDO: era brakeForce
+    car->turnSpeed *= totalHandlingMult * wearPenalty;
+    car->weight += totalWeightAdd;
+    
+    // Bonus de velocidad máxima por nitro (solo si está instalado)
+    if (tuning->nitroSystemId > 0) {
+        const Part* nitroPart = GetPartById(tuning->nitroSystemId);
+        if (nitroPart != NULL) {
+            car->maxSpeed *= (1.0f + (nitroPart->nitroBoost - 1.0f) * 0.1f);
+        }
+    }
+    
+    TraceLog(LOG_INFO, "ApplyTuningToCar: Peso final %.1fkg, Acel x%.2f, Grip x%.2f",
+             car->weight, totalAccelMult * wearPenalty, totalGripMult * wearPenalty);
+}
+
+void UpdateTuningWear(CarTuning* tuning, const Car* car, float dt) {
+    if (tuning == NULL || car == NULL) return;
+    
+    const float RPM_THRESHOLD = 0.85f;
+    const float SLIP_THRESHOLD = 15.0f;
+    const float SPEED_THRESHOLD = 20.0f;
+    const float BASE_WEAR_RATE = 0.0001f;
+    
+    // Motor: daño por altas RPM
+    if (car->rpm > car->maxRpm * RPM_THRESHOLD) {
+        float rpmFactor = (car->rpm - car->maxRpm * RPM_THRESHOLD) / (car->maxRpm * (1.0f - RPM_THRESHOLD));
+        tuning->wear.engineWear += BASE_WEAR_RATE * rpmFactor * dt;
+    }
+    
+    // Turbo: daño cuando está en boost
+    if (tuning->turboPartId > 0 && car->rpm > car->maxRpm * 0.7f) {
+        const Part* turbo = GetPartById(tuning->turboPartId);
+        if (turbo != NULL) {
+            tuning->wear.turboWear += BASE_WEAR_RATE * turbo->degradationRate * dt;
+        }
+    }
+    
+    // Neumáticos: daño por drifts (alto slip angle)
+    if (fabsf(car->visualSlipAngle) > SLIP_THRESHOLD) {
+        float slipFactor = (fabsf(car->visualSlipAngle) - SLIP_THRESHOLD) / 30.0f;
+        tuning->wear.tiresWear += BASE_WEAR_RATE * 3.0f * slipFactor * dt;
+    }
+    
+    // Neumáticos: daño por velocidad
+    tuning->wear.tiresWear += BASE_WEAR_RATE * 0.5f * (car->speed / car->maxSpeed) * dt;
+    
+    // Frenos: daño por uso a alta velocidad
+    if (car->speed > SPEED_THRESHOLD) {
+        tuning->wear.brakesWear += BASE_WEAR_RATE * (car->speed / car->maxSpeed) * dt;
+    }
+    
+    // Desgaste pasivo de otros componentes
+    tuning->wear.suspensionWear += BASE_WEAR_RATE * 0.3f * dt;
+    tuning->wear.transmissionWear += BASE_WEAR_RATE * 0.2f * dt;
+    tuning->wear.ecuWear += BASE_WEAR_RATE * 0.1f * dt;
+    
+    // Nitro: daño cuando está activo
+    if (tuning->nitroActive && tuning->nitroSystemId > 0) {
+        const Part* nitro = GetPartById(tuning->nitroSystemId);
+        if (nitro != NULL) {
+            tuning->wear.nitroWear += BASE_WEAR_RATE * nitro->degradationRate * 2.0f * dt;
+        }
+    }
+    
+    // Factor de peso: coches pesados desgastan más neumáticos/frenos/suspensión
+    float weightFactor = car->weight / 1200.0f;
+    tuning->wear.tiresWear *= weightFactor;
+    tuning->wear.brakesWear *= weightFactor;
+    tuning->wear.suspensionWear *= weightFactor;
+    
+    // Clamp todos los valores de desgaste entre 0.0 y 1.0
+    tuning->wear.engineWear = Clamp(tuning->wear.engineWear, 0.0f, 1.0f);
+    tuning->wear.turboWear = Clamp(tuning->wear.turboWear, 0.0f, 1.0f);
+    tuning->wear.transmissionWear = Clamp(tuning->wear.transmissionWear, 0.0f, 1.0f);
+    tuning->wear.suspensionWear = Clamp(tuning->wear.suspensionWear, 0.0f, 1.0f);
+    tuning->wear.tiresWear = Clamp(tuning->wear.tiresWear, 0.0f, 1.0f);
+    tuning->wear.brakesWear = Clamp(tuning->wear.brakesWear, 0.0f, 1.0f);
+    tuning->wear.ecuWear = Clamp(tuning->wear.ecuWear, 0.0f, 1.0f);
+    tuning->wear.nitroWear = Clamp(tuning->wear.nitroWear, 0.0f, 1.0f);
+}
+
+void SetPartInstalled(CarTuning* tuning, PartCategory category, int partId) {
+    if (tuning == NULL) return;
+    
+    switch (category) {
+        case PART_CATEGORY_ENGINE: tuning->enginePartId = partId; break;
+        case PART_CATEGORY_TURBO: tuning->turboPartId = partId; break;
+        case PART_CATEGORY_TRANSMISSION: tuning->transmissionPartId = partId; break;
+        case PART_CATEGORY_SUSPENSION: tuning->suspensionPartId = partId; break;
+        case PART_CATEGORY_TIRES: tuning->tiresPartId = partId; break;
+        case PART_CATEGORY_BRAKES: tuning->brakesPartId = partId; break;
+        case PART_CATEGORY_ECU: tuning->ecuPartId = partId; break;
+        case PART_CATEGORY_NITRO: tuning->nitroSystemId = partId; break;
+        default: break;
+    }
+}
+
+int GetInstalledPartId(const CarTuning* tuning, PartCategory category) {
+    if (tuning == NULL) return 0;
+    
+    switch (category) {
+        case PART_CATEGORY_ENGINE: return tuning->enginePartId;
+        case PART_CATEGORY_TURBO: return tuning->turboPartId;
+        case PART_CATEGORY_TRANSMISSION: return tuning->transmissionPartId;
+        case PART_CATEGORY_SUSPENSION: return tuning->suspensionPartId;
+        case PART_CATEGORY_TIRES: return tuning->tiresPartId;
+        case PART_CATEGORY_BRAKES: return tuning->brakesPartId;
+        case PART_CATEGORY_ECU: return tuning->ecuPartId;
+        case PART_CATEGORY_NITRO: return tuning->nitroSystemId;
+        default: return 0;
+    }
+}
+
+// CORREGIDO: Guardado manual sin cJSON_Print (tu cJSON es minimalista)
+void SaveCarTuning(const CarTuning* tuning, const char* carName) {
+    if (tuning == NULL || carName == NULL) return;
+    
+    char filename[256];
+    snprintf(filename, sizeof(filename), "assets/data/tuning/%s_tuning.json", carName);
+    
+    // Construir JSON manualmente con snprintf
+    char jsonBuffer[2048];
+    snprintf(jsonBuffer, sizeof(jsonBuffer),
+        "{\n"
+        "    \"enginePartId\": %d,\n"
+        "    \"turboPartId\": %d,\n"
+        "    \"transmissionPartId\": %d,\n"
+        "    \"suspensionPartId\": %d,\n"
+        "    \"tiresPartId\": %d,\n"
+        "    \"brakesPartId\": %d,\n"
+        "    \"ecuPartId\": %d,\n"
+        "    \"nitroSystemId\": %d,\n"
+        "    \"wear\": {\n"
+        "        \"engineWear\": %.4f,\n"
+        "        \"turboWear\": %.4f,\n"
+        "        \"transmissionWear\": %.4f,\n"
+        "        \"suspensionWear\": %.4f,\n"
+        "        \"tiresWear\": %.4f,\n"
+        "        \"brakesWear\": %.4f,\n"
+        "        \"ecuWear\": %.4f,\n"
+        "        \"nitroWear\": %.4f\n"
+        "    },\n"
+        "    \"currentPreset\": %d\n"
+        "}\n",
+        tuning->enginePartId, tuning->turboPartId,
+        tuning->transmissionPartId, tuning->suspensionPartId,
+        tuning->tiresPartId, tuning->brakesPartId,
+        tuning->ecuPartId, tuning->nitroSystemId,
+        tuning->wear.engineWear, tuning->wear.turboWear,
+        tuning->wear.transmissionWear, tuning->wear.suspensionWear,
+        tuning->wear.tiresWear, tuning->wear.brakesWear,
+        tuning->wear.ecuWear, tuning->wear.nitroWear,
+        tuning->currentPreset
+    );
+    
+    SaveFileText(filename, jsonBuffer);
+    TraceLog(LOG_INFO, "SaveCarTuning: Guardado en %s", filename);
+}
+
+bool LoadCarTuning(CarTuning* tuning, const char* carName) {
+    if (tuning == NULL || carName == NULL) return false;
+    
+    InitCarTuning(tuning);
+    
+    char filename[256];
+    snprintf(filename, sizeof(filename), "assets/data/tuning/%s_tuning.json", carName);
+    
+    char* fileText = LoadFileText(filename);
+    if (fileText == NULL) {
+        TraceLog(LOG_WARNING, "LoadCarTuning: No se encontro %s, usando tuning por defecto", filename);
+        return false;
+    }
+    
+    cJSON* json = cJSON_Parse(fileText);
+    if (json == NULL) {
+        TraceLog(LOG_WARNING, "LoadCarTuning: JSON invalido en %s", filename);
+        UnloadFileText(fileText);
+        return false;
+    }
+    
+    cJSON* item;
+    if ((item = cJSON_GetObjectItem(json, "enginePartId"))) tuning->enginePartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "turboPartId"))) tuning->turboPartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "transmissionPartId"))) tuning->transmissionPartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "suspensionPartId"))) tuning->suspensionPartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "tiresPartId"))) tuning->tiresPartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "brakesPartId"))) tuning->brakesPartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "ecuPartId"))) tuning->ecuPartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "nitroSystemId"))) tuning->nitroSystemId = item->valueint;
+    
+    cJSON* wearObj = cJSON_GetObjectItem(json, "wear");
+    if (wearObj != NULL) {
+        if ((item = cJSON_GetObjectItem(wearObj, "engineWear"))) tuning->wear.engineWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "turboWear"))) tuning->wear.turboWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "transmissionWear"))) tuning->wear.transmissionWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "suspensionWear"))) tuning->wear.suspensionWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "tiresWear"))) tuning->wear.tiresWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "brakesWear"))) tuning->wear.brakesWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "ecuWear"))) tuning->wear.ecuWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "nitroWear"))) tuning->wear.nitroWear = (float)item->valuedouble;
+    }
+    
+    if ((item = cJSON_GetObjectItem(json, "currentPreset"))) tuning->currentPreset = item->valueint;
+    
+    cJSON_Delete(json);
+    UnloadFileText(fileText);
+    
+    TextCopy(currentCarName, carName);
+    
+    TraceLog(LOG_INFO, "LoadCarTuning: Cargado desde %s", filename);
+    return true;
+}
+
+void SavePreset(const CarTuning* tuning, int presetIndex, const char* presetName) {
+    if (tuning == NULL || presetIndex < 0 || presetIndex >= MAX_PRESETS) return;
+    
+    presets[presetIndex].enginePartId = tuning->enginePartId;
+    presets[presetIndex].turboPartId = tuning->turboPartId;
+    presets[presetIndex].transmissionPartId = tuning->transmissionPartId;
+    presets[presetIndex].suspensionPartId = tuning->suspensionPartId;
+    presets[presetIndex].tiresPartId = tuning->tiresPartId;
+    presets[presetIndex].brakesPartId = tuning->brakesPartId;
+    presets[presetIndex].ecuPartId = tuning->ecuPartId;
+    presets[presetIndex].nitroSystemId = tuning->nitroSystemId;
+    
+    if (presetName != NULL) {
+        TextCopy(presets[presetIndex].name, presetName);
+    } else {
+        snprintf(presets[presetIndex].name, sizeof(presets[presetIndex].name), "Preset %d", presetIndex + 1);
+    }
+    
+    if (presetIndex >= presetCount) presetCount = presetIndex + 1;
+    TraceLog(LOG_INFO, "SavePreset: Guardado preset %d como '%s'", presetIndex, presets[presetIndex].name);
+}
+
+void LoadPreset(CarTuning* tuning, int presetIndex) {
+    if (tuning == NULL || presetIndex < 0 || presetIndex >= presetCount) return;
+    
+    tuning->enginePartId = presets[presetIndex].enginePartId;
+    tuning->turboPartId = presets[presetIndex].turboPartId;
+    tuning->transmissionPartId = presets[presetIndex].transmissionPartId;
+    tuning->suspensionPartId = presets[presetIndex].suspensionPartId;
+    tuning->tiresPartId = presets[presetIndex].tiresPartId;
+    tuning->brakesPartId = presets[presetIndex].brakesPartId;
+    tuning->ecuPartId = presets[presetIndex].ecuPartId;
+    tuning->nitroSystemId = presets[presetIndex].nitroSystemId;
+    
+    tuning->currentPreset = presetIndex;
+    TraceLog(LOG_INFO, "LoadPreset: Cargado preset %d '%s'", presetIndex, presets[presetIndex].name);
+}
+
+int GetPresetCount(const char* carName) {
+    return presetCount;
+}
+
+float GetTotalPartsWeight(const CarTuning* tuning) {
+    if (tuning == NULL) return 0.0f;
+    
+    float totalWeight = 0.0f;
+    int partIds[] = {
+        tuning->enginePartId, tuning->turboPartId,
+        tuning->transmissionPartId, tuning->suspensionPartId,
+        tuning->tiresPartId, tuning->brakesPartId,
+        tuning->ecuPartId, tuning->nitroSystemId
+    };
+    
+    for (int i = 0; i < 8; i++) {
+        if (partIds[i] > 0) {
+            const Part* part = GetPartById(partIds[i]);
+            if (part != NULL) totalWeight += part->weight;
+        }
+    }
+    return totalWeight;
+}
+
+float GetTotalPartsCost(const CarTuning* tuning) {
+    if (tuning == NULL) return 0.0f;
+    
+    float totalCost = 0.0f;
+    int partIds[] = {
+        tuning->enginePartId, tuning->turboPartId,
+        tuning->transmissionPartId, tuning->suspensionPartId,
+        tuning->tiresPartId, tuning->brakesPartId,
+        tuning->ecuPartId, tuning->nitroSystemId
+    };
+    
+    for (int i = 0; i < 8; i++) {
+        if (partIds[i] > 0) {
+            const Part* part = GetPartById(partIds[i]);
+            if (part != NULL) totalCost += part->price;
+        }
+    }
+    return totalCost;
+}
+
+void RepairPart(CarTuning* tuning, PartCategory category, bool fullRepair) {
+    if (tuning == NULL) return;
+    
+    float* wearPtr = NULL;
+    switch (category) {
+        case PART_CATEGORY_ENGINE: wearPtr = &tuning->wear.engineWear; break;
+        case PART_CATEGORY_TURBO: wearPtr = &tuning->wear.turboWear; break;
+        case PART_CATEGORY_TRANSMISSION: wearPtr = &tuning->wear.transmissionWear; break;
+        case PART_CATEGORY_SUSPENSION: wearPtr = &tuning->wear.suspensionWear; break;
+        case PART_CATEGORY_TIRES: wearPtr = &tuning->wear.tiresWear; break;
+        case PART_CATEGORY_BRAKES: wearPtr = &tuning->wear.brakesWear; break;
+        case PART_CATEGORY_ECU: wearPtr = &tuning->wear.ecuWear; break;
+        case PART_CATEGORY_NITRO: wearPtr = &tuning->wear.nitroWear; break;
+        default: return;
+    }
+    
+    if (wearPtr != NULL) {
+        *wearPtr = fullRepair ? 0.0f : 0.5f;
+        TraceLog(LOG_INFO, "RepairPart: %s reparado al %.0f%%",
+                 GetPartCategoryName(category), (1.0f - *wearPtr) * 100.0f);
+    }
+}
+
+float GetPartWear(const CarTuning* tuning, PartCategory category) {
+    if (tuning == NULL) return 0.0f;
+    
+    switch (category) {
+        case PART_CATEGORY_ENGINE: return tuning->wear.engineWear;
+        case PART_CATEGORY_TURBO: return tuning->wear.turboWear;
+        case PART_CATEGORY_TRANSMISSION: return tuning->wear.transmissionWear;
+        case PART_CATEGORY_SUSPENSION: return tuning->wear.suspensionWear;
+        case PART_CATEGORY_TIRES: return tuning->wear.tiresWear;
+        case PART_CATEGORY_BRAKES: return tuning->wear.brakesWear;
+        case PART_CATEGORY_ECU: return tuning->wear.ecuWear;
+        case PART_CATEGORY_NITRO: return tuning->wear.nitroWear;
+        default: return 0.0f;
+    }
+}
+
+void UseNitro(CarTuning* tuning, float dt) {
+    if (tuning == NULL || tuning->nitroSystemId <= 0) return;
+    
+    const Part* nitroPart = GetPartById(tuning->nitroSystemId);
+    if (nitroPart == NULL || nitroPart->nitroDuration <= 0.0f) return;
+    
+    if (tuning->nitroRemaining > 0.0f) {
+        tuning->nitroActive = true;
+        tuning->nitroRemaining -= (100.0f / nitroPart->nitroDuration) * dt;
+        if (tuning->nitroRemaining < 0.0f) {
+            tuning->nitroRemaining = 0.0f;
+            tuning->nitroActive = false;
+        }
+    } else {
+        tuning->nitroActive = false;
+    }
+}
+
+void ResetNitro(CarTuning* tuning) {
+    if (tuning == NULL) return;
+    tuning->nitroRemaining = 100.0f;
+    tuning->nitroActive = false;
+}
+
+--- cJSON.h ---
+#ifndef cJSON__h
+#define cJSON__h
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// Soporte Windows
+#if !defined(__WINDOWS__) && (defined(WIN32) || defined(WIN64) || defined(_MSC_VER) || defined(_WIN32))
+#define __WINDOWS__
+#endif
+
+#ifdef __WINDOWS__
+#define CJSON_CDECL __cdecl
+#define CJSON_STDCALL __stdcall
+#if !defined(CJSON_HIDE_SYMBOLS) && !defined(CJSON_IMPORT_SYMBOLS) && !defined(CJSON_EXPORT_SYMBOLS)
+#define CJSON_EXPORT_SYMBOLS
+#endif
+#if defined(CJSON_HIDE_SYMBOLS)
+#define CJSON_PUBLIC(type)   type CJSON_STDCALL
+#elif defined(CJSON_EXPORT_SYMBOLS)
+#define CJSON_PUBLIC(type)   __declspec(dllexport) type CJSON_STDCALL
+#elif defined(CJSON_IMPORT_SYMBOLS)
+#define CJSON_PUBLIC(type)   __declspec(dllimport) type CJSON_STDCALL
+#endif
+#else
+#define CJSON_CDECL
+#define CJSON_STDCALL
+#if (defined(__GNUC__) || defined(__SUNPRO_CC) || defined (__SUNPRO_C)) && defined(CJSON_API_VISIBILITY)
+#define CJSON_PUBLIC(type)   __attribute__((visibility("default"))) type
+#else
+#define CJSON_PUBLIC(type) type
+#endif
+#endif
+
+#define CJSON_VERSION_MAJOR 1
+#define CJSON_VERSION_MINOR 7
+#define CJSON_VERSION_PATCH 19
+
+#include <stddef.h>
+
+// Tipos JSON
+#define cJSON_Invalid (0)
+#define cJSON_False  (1 << 0)
+#define cJSON_True   (1 << 1)
+#define cJSON_NULL   (1 << 2)
+#define cJSON_Number (1 << 3)
+#define cJSON_String (1 << 4)
+#define cJSON_Array  (1 << 5)
+#define cJSON_Object (1 << 6)
+#define cJSON_Raw    (1 << 7)
+
+#define cJSON_IsReference 256
+#define cJSON_StringIsConst 512
+
+// Estructura principal
+typedef struct cJSON {
+    struct cJSON *next;
+    struct cJSON *prev;
+    struct cJSON *child;
+    int type;
+    char *valuestring;
+    int valueint;
+    double valuedouble;
+    char *string;
+} cJSON;
+
+typedef struct cJSON_Hooks {
+    void *(CJSON_CDECL *malloc_fn)(size_t sz);
+    void (CJSON_CDECL *free_fn)(void *ptr);
+} cJSON_Hooks;
+
+typedef int cJSON_bool;
+
+#ifndef CJSON_NESTING_LIMIT
+#define CJSON_NESTING_LIMIT 1000
+#endif
+
+// Funciones principales
+CJSON_PUBLIC(cJSON *) cJSON_Parse(const char *value);
+CJSON_PUBLIC(void) cJSON_Delete(cJSON *item);
+
+// Acceso
+CJSON_PUBLIC(int) cJSON_GetArraySize(const cJSON *array);
+CJSON_PUBLIC(cJSON *) cJSON_GetArrayItem(const cJSON *array, int index);
+CJSON_PUBLIC(cJSON *) cJSON_GetObjectItem(const cJSON * const object, const char * const string);
+CJSON_PUBLIC(cJSON *) cJSON_GetObjectItemCaseSensitive(const cJSON * const object, const char * const string);
+
+// Verificación de tipos
+CJSON_PUBLIC(cJSON_bool) cJSON_IsInvalid(const cJSON * const item);
+CJSON_PUBLIC(cJSON_bool) cJSON_IsFalse(const cJSON * const item);
+CJSON_PUBLIC(cJSON_bool) cJSON_IsTrue(const cJSON * const item);
+CJSON_PUBLIC(cJSON_bool) cJSON_IsBool(const cJSON * const item);
+CJSON_PUBLIC(cJSON_bool) cJSON_IsNull(const cJSON * const item);
+CJSON_PUBLIC(cJSON_bool) cJSON_IsNumber(const cJSON * const item);
+CJSON_PUBLIC(cJSON_bool) cJSON_IsString(const cJSON * const item);
+CJSON_PUBLIC(cJSON_bool) cJSON_IsArray(const cJSON * const item);
+CJSON_PUBLIC(cJSON_bool) cJSON_IsObject(const cJSON * const item);
+
+// Extracción de valores
+CJSON_PUBLIC(char *) cJSON_GetStringValue(const cJSON * const item);
+CJSON_PUBLIC(double) cJSON_GetNumberValue(const cJSON * const item);
+
+// Creación
+CJSON_PUBLIC(cJSON *) cJSON_CreateNull(void);
+CJSON_PUBLIC(cJSON *) cJSON_CreateTrue(void);
+CJSON_PUBLIC(cJSON *) cJSON_CreateFalse(void);
+CJSON_PUBLIC(cJSON *) cJSON_CreateBool(cJSON_bool boolean);
+CJSON_PUBLIC(cJSON *) cJSON_CreateNumber(double num);
+CJSON_PUBLIC(cJSON *) cJSON_CreateString(const char *string);
+CJSON_PUBLIC(cJSON *) cJSON_CreateArray(void);
+CJSON_PUBLIC(cJSON *) cJSON_CreateObject(void);
+
+// Adición
+CJSON_PUBLIC(cJSON_bool) cJSON_AddItemToArray(cJSON *array, cJSON *item);
+CJSON_PUBLIC(cJSON_bool) cJSON_AddItemToObject(cJSON *object, const char *string, cJSON *item);
+
+// Comparación (conservada para uso futuro)
+CJSON_PUBLIC(cJSON_bool) cJSON_Compare(const cJSON * const a, const cJSON * const b, const cJSON_bool case_sensitive);
+
+// Memoria
+CJSON_PUBLIC(void *) cJSON_malloc(size_t size);
+CJSON_PUBLIC(void) cJSON_free(void *object);
+
+// Hooks
+CJSON_PUBLIC(void) cJSON_InitHooks(cJSON_Hooks* hooks);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
+
+--- garage.h ---
+#ifndef GARAGE_H
+#define GARAGE_H
+
+#include "common.h"
+#include "car.h"
+#include "tuning.h"
+
+// Información de presentación de un coche (desde cars_info.json)
+typedef struct {
+    char id[64];
+    char displayName[64];
+    int year;
+    int horsepower;
+    char description[256];
+    char quote[128];
+    char championships[256];
+    char engine[64];
+    char transmission[64];
+    char weightDist[64];
+} CarInfo;
+
+void InitGarage(void);
+void CloseGarage(void);
+
+const char* GetSelectedCarFile(void);
+const char* GetSelectedCarName(void);
+CarTuning* GetPlayerTuning(void);
+
+// Obtiene la info de presentación de un coche por ID
+const CarInfo* GetCarInfo(const char* carId);
+
+void UpdateGarageState(GameState *state, Car *playerCar);
+void DrawGarageState(void);
+
+#endif
+
+--- input.h ---
+#ifndef INPUT_H
+#define INPUT_H
+
+#include "raylib.h"
+#include <stdbool.h>
+
+typedef enum {
+    INPUT_ACCELERATE,
+    INPUT_BRAKE,
+    INPUT_LEFT,
+    INPUT_RIGHT,
+    INPUT_HANDBRAKE,
+    INPUT_NITRO,
+    INPUT_ACTION_COUNT
+} GameAction;
+
+struct Car;
+
+void InitInputSystem(void);
+int GetActionKey(GameAction action);
+void SetActionKey(GameAction action, int key);
+bool IsActionDown(GameAction action);
+bool IsActionPressed(GameAction action);
+
+bool IsMenuUpPressed(void);
+bool IsMenuDownPressed(void);
+bool IsMenuLeftPressed(void);
+bool IsMenuRightPressed(void);
+bool IsMenuConfirmPressed(void);
+
+void UpdateSystemInputs(bool *devMode);
+void UpdateDeveloperShortcuts(bool *devMode, struct Car *playerCar);
+
+bool IsMenuGaragePressed(void);
+bool IsGameplayExitPressed(void);
+bool IsTriggerDialoguePressed(void);
+bool IsDialogueAdvancePressed(void);
+bool IsGameplayHandbrakePressed(void);
+bool IsGameplayNitroDown(void);
+
+const char* GetKeyNameStr(int key);
+
+#endif
+
+--- parts.h ---
+#ifndef PARTS_H
+#define PARTS_H
+
+#include <stdbool.h>
+
+#define MAX_PARTS 100
+#define MAX_PART_NAME_LENGTH 64
+#define MAX_PART_CATEGORY_LENGTH 32
+
+typedef enum {
+    PART_CATEGORY_ENGINE,
+    PART_CATEGORY_TURBO,
+    PART_CATEGORY_TRANSMISSION,
+    PART_CATEGORY_SUSPENSION,
+    PART_CATEGORY_TIRES,
+    PART_CATEGORY_BRAKES,
+    PART_CATEGORY_ECU,
+    PART_CATEGORY_NITRO,
+    PART_CATEGORY_COUNT
+} PartCategory;
+
+typedef struct {
+    int id;
+    char name[MAX_PART_NAME_LENGTH];
+    PartCategory category;
+    float price;
+    float weight;
+    
+    float accelMultiplier;
+    float maxSpeedMultiplier;
+    float gripMultiplier;
+    float brakingMultiplier;
+    float handlingMultiplier;
+    float weightMultiplier;
+    
+    float degradationRate;
+    float turboLag;
+    float nitroDuration;
+    float nitroBoost;
+    
+    bool owned;
+    
+    char description[128];
+} Part;
+
+void InitPartsSystem(void);
+void ClosePartsSystem(void);
+const Part* GetPartById(int id);
+int GetPartsByCategory(PartCategory category, const Part** outArray, int maxSize);
+int GetTotalPartsCount(void);
+const char* GetPartCategoryName(PartCategory category);
+void PrintAllParts(void);
+
+#endif
+
+--- tuning.h ---
+#ifndef TUNING_H
+#define TUNING_H
+
+#include "car.h"
+#include "parts.h"
+
+#define MAX_PRESETS 5
+
+typedef struct {
+    float engineWear;
+    float turboWear;
+    float transmissionWear;
+    float suspensionWear;
+    float tiresWear;
+    float brakesWear;
+    float ecuWear;
+    float nitroWear;
+} WearState;
+
+typedef struct CarTuning {  // ← AGREGAR "CarTuning" después de "struct"
+    int enginePartId;
+    int turboPartId;
+    int transmissionPartId;
+    int suspensionPartId;
+    int tiresPartId;
+    int brakesPartId;
+    int ecuPartId;
+    int nitroSystemId;
+    
+    float nitroRemaining;
+    bool nitroActive;
+    
+    WearState wear;
+    
+    int currentPreset;
+} CarTuning;
+
+typedef struct {
+    char name[32];
+    int enginePartId;
+    int turboPartId;
+    int transmissionPartId;
+    int suspensionPartId;
+    int tiresPartId;
+    int brakesPartId;
+    int ecuPartId;
+    int nitroSystemId;
+} TuningPreset;
+
+void InitTuningSystem(void);
+void CloseTuningSystem(void);
+
+void InitCarTuning(CarTuning* tuning);
+void ApplyTuningToCar(Car* car, const CarTuning* tuning);
+void UpdateTuningWear(CarTuning* tuning, const Car* car, float dt);
+
+void SetPartInstalled(CarTuning* tuning, PartCategory category, int partId);
+int GetInstalledPartId(const CarTuning* tuning, PartCategory category);
+
+void SaveCarTuning(const CarTuning* tuning, const char* carName);
+bool LoadCarTuning(CarTuning* tuning, const char* carName);
+
+void SavePreset(const CarTuning* tuning, int presetIndex, const char* presetName);
+void LoadPreset(CarTuning* tuning, int presetIndex);
+int GetPresetCount(const char* carName);
+
+float GetTotalPartsWeight(const CarTuning* tuning);
+float GetTotalPartsCost(const CarTuning* tuning);
+
+void RepairPart(CarTuning* tuning, PartCategory category, bool fullRepair);
+float GetPartWear(const CarTuning* tuning, PartCategory category);
+
+void UseNitro(CarTuning* tuning, float dt);
+void ResetNitro(CarTuning* tuning);
+
+#endif

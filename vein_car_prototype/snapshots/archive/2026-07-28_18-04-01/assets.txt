@@ -1,0 +1,883 @@
+=== ASSETS ===
+
+--- ae86.json ---
+{
+    "id": "ae86",
+    "weight": 950.0,
+    "maxSpeed": 48.0,
+    "acceleration": 8.5,
+    "braking": 8.0,
+    "friction": 0.6,
+    "turnSpeed": 3.2,
+    "tireScrub": 3.0,
+    "weightTransferAcceleration": 8.0,
+    "weightTransferBraking": 7.0,
+    "bodyRollIntensity": 8.0,
+    "suspensionStiffness": 6.0,
+    "maxRpm": 7500.0,
+    "gearMaxSpeeds": [12.0, 22.0, 32.0, 42.0, 50.0],
+    "gearMultipliers": [3.0, 2.2, 1.6, 1.3, 1.0],
+    "torqueLow": 0.5,
+    "torqueMid": 0.9,
+    "torqueHigh": 0.3,
+    "turnAngleMultiplier": 12.0,
+    "turnAngleHighFactor": 0.35,
+    "groundEffectMultiplier": 0.4,
+    "baseGripMultiplier": 8.0,
+    "engineBrakeInertia": 0.12,
+    "shiftUpDelay": 0.40,
+    "shiftDownDelay": 0.22,
+    "rpmIdle": 1100.0,
+    "rpmIdleAccel": 1300.0,
+    "pitchAccel": 1.8,
+    "pitchBrake": 3.0,
+    "pitchSpeed": 7.0,
+    "rollSpeed": 6.0,
+    "driftRise": 2.5,
+    "driftFall": 2.5
+}
+
+--- base_car.json ---
+{
+    "driveType": "RWD",
+    "weight": 1200.0,
+    "acceleration": 10.0,
+    "maxSpeed": 50.0,
+    "braking": 12.0,
+    "friction": 0.5,
+    "turnSpeed": 2.8,
+    "tireScrub": 0.85,
+    "weightTransferAcceleration": 6.0,
+    "weightTransferBraking": 8.0,
+    "bodyRollIntensity": 4.0,
+    "suspensionStiffness": 8.0,
+    "maxRpm": 7000.0,
+    "gearMaxSpeeds": [12.0, 24.0, 36.0, 46.0, 55.0],
+    "gearMultipliers": [2.8, 2.0, 1.5, 1.2, 1.0],
+    "steeringResponse": 12.0,
+    "yawMultiplier": 45.0,
+    "driftSensitivity": 0.8,
+    "yawInertia": 8.0,
+    "lateralGripMultiplier": 8.0,
+    "handbrakeGripReduction": 0.10,
+    "handbrakeTorque": 25.0,
+    "slipThreshold": 0.4,
+    "dragLongitudinal": 0.3,
+    "frictionLateral": 1.5,
+    "gForceMultiplier": 20.0,
+    "maxRoll": 18.0,
+
+    "torqueLow": 0.6,
+    "torqueMid": 1.0,
+    "torqueHigh": 0.4,
+    "startResistance": 0.5,
+    "startResistanceSpeed": 3.0,
+    "revLimiterForce": 0.4,
+    "revLimiterMargin": 120.0,
+    "revLimiterPeriod": 0.07,
+    "revLimiterCut": 0.035,
+    "turnAngleMultiplier": 10.0,
+    "turnAngleHighFactor": 0.3,
+    "groundEffectMultiplier": 0.5,
+    "baseGripMultiplier": 10.0,
+    "engineBrakeInertia": 0.15,
+    "shiftUpDelay": 0.45,
+    "shiftDownDelay": 0.25,
+    "rpmIdle": 1200.0,
+    "rpmIdleAccel": 1400.0,
+    "pitchAccel": 1.5,
+    "pitchBrake": 2.5,
+    "pitchSpeed": 6.0,
+    "rollSpeed": 5.0,
+    "driftRise": 2.0,
+    "driftFall": 3.0
+}
+
+--- charger.json ---
+{
+    "id": "charger",
+    "weight": 1600.0,
+    "maxSpeed": 52.0,
+    "acceleration": 9.0,
+    "braking": 7.0,
+    "friction": 0.8,
+    "turnSpeed": 2.5,
+    "tireScrub": 3.5,
+    "weightTransferBraking": 8.0,
+    "bodyRollIntensity": 9.0,
+    "suspensionStiffness": 5.0,
+    "maxRpm": 5500.0,
+    "gearMaxSpeeds": [14.0, 26.0, 36.0, 44.0, 54.0],
+    "gearMultipliers": [2.5, 1.8, 1.4, 1.1, 1.0],
+    "torqueLow": 0.8,
+    "torqueMid": 1.1,
+    "torqueHigh": 0.5,
+    "turnAngleMultiplier": 8.0,
+    "turnAngleHighFactor": 0.25,
+    "groundEffectMultiplier": 0.7,
+    "baseGripMultiplier": 12.0,
+    "engineBrakeInertia": 0.20,
+    "shiftUpDelay": 0.50,
+    "shiftDownDelay": 0.28,
+    "rpmIdle": 1000.0,
+    "rpmIdleAccel": 1200.0,
+    "pitchAccel": 1.2,
+    "pitchBrake": 2.0,
+    "pitchSpeed": 5.0,
+    "rollSpeed": 4.0,
+    "driftRise": 1.5,
+    "driftFall": 3.5
+}
+
+--- integra.json ---
+{
+    "id": "integra",
+    "driveType": "FWD",
+    "weight": 1100.0,
+    "maxSpeed": 46.0,
+    "acceleration": 7.5,
+    "braking": 9.0,
+    "friction": 0.7,
+    "turnSpeed": 2.8,
+    "tireScrub": 3.5,
+    "weightTransferBraking": 9.0,
+    "bodyRollIntensity": 6.0,
+    "suspensionStiffness": 7.0,
+    "maxRpm": 8000.0,
+    "gearMaxSpeeds": [12.0, 22.0, 32.0, 40.0, 48.0],
+    "gearMultipliers": [2.8, 2.0, 1.5, 1.2, 1.0],
+    "torqueLow": 0.4,
+    "torqueMid": 0.85,
+    "torqueHigh": 0.6,
+    "turnAngleMultiplier": 11.0,
+    "turnAngleHighFactor": 0.30,
+    "groundEffectMultiplier": 0.5,
+    "baseGripMultiplier": 10.0,
+    "engineBrakeInertia": 0.10,
+    "shiftUpDelay": 0.35,
+    "shiftDownDelay": 0.20,
+    "rpmIdle": 1200.0,
+    "rpmIdleAccel": 1500.0,
+    "pitchAccel": 1.5,
+    "pitchBrake": 2.5,
+    "pitchSpeed": 6.0,
+    "rollSpeed": 5.0,
+    "driftRise": 1.8,
+    "driftFall": 3.0
+}
+
+--- lan_evo.json ---
+{
+    "id": "lan_evo",
+    "driveType": "AWD",
+    "weight": 1400.0,
+    "maxSpeed": 50.0,
+    "acceleration": 6.5,
+    "braking": 10.0,
+    "friction": 1.0,
+    "turnSpeed": 2.5,
+    "tireScrub": 2.0,
+    "weightTransferBraking": 8.0,
+    "bodyRollIntensity": 5.0,
+    "suspensionStiffness": 12.0,
+    "maxRpm": 7000.0,
+    "gearMaxSpeeds": [15.0, 28.0, 38.0, 46.0, 52.0],
+    "gearMultipliers": [2.6, 1.9, 1.4, 1.1, 1.0],
+    "torqueLow": 0.7,
+    "torqueMid": 1.0,
+    "torqueHigh": 0.5,
+    "turnAngleMultiplier": 9.0,
+    "turnAngleHighFactor": 0.28,
+    "groundEffectMultiplier": 0.6,
+    "baseGripMultiplier": 14.0,
+    "engineBrakeInertia": 0.18,
+    "shiftUpDelay": 0.42,
+    "shiftDownDelay": 0.24,
+    "rpmIdle": 1100.0,
+    "rpmIdleAccel": 1300.0,
+    "pitchAccel": 1.3,
+    "pitchBrake": 2.2,
+    "pitchSpeed": 5.5,
+    "rollSpeed": 4.5,
+    "driftRise": 1.2,
+    "driftFall": 4.0
+}
+
+--- brakes.json ---
+{
+    "parts": [
+        {
+            "id": 500,
+            "name": "Frenos Stock",
+            "category": "BRAKES",
+            "price": 0,
+            "weight": 0.0,
+            "brakingMultiplier": 1.0,
+            "degradationRate": 1.0,
+            "description": "Frenos de fabrica. Funcionales pero se fatigan rapido."
+        },
+        {
+            "id": 501,
+            "name": "Pastillas Deportivas",
+            "category": "BRAKES",
+            "price": 400,
+            "weight": 0.0,
+            "brakingMultiplier": 1.10,
+            "degradationRate": 1.1,
+            "description": "Compuesto deportivo. Mejor mordida, pero mas polvo y ruido."
+        },
+        {
+            "id": 502,
+            "name": "Discos Ventilados",
+            "category": "BRAKES",
+            "price": 900,
+            "weight": 5.0,
+            "brakingMultiplier": 1.15,
+            "degradationRate": 0.9,
+            "description": "Discos con ventilacion. Mejor disipacion, pero peso extra."
+        },
+        {
+            "id": 503,
+            "name": "Brembo 4 Pistones",
+            "category": "BRAKES",
+            "price": 2800,
+            "weight": -8.0,
+            "brakingMultiplier": 1.30,
+            "degradationRate": 1.0,
+            "description": "Kit Brembo completo. Frenada potente y progresiva, pero caro."
+        },
+        {
+            "id": 504,
+            "name": "AP Racing 6 Pistones",
+            "category": "BRAKES",
+            "price": 4500,
+            "weight": -12.0,
+            "brakingMultiplier": 1.40,
+            "degradationRate": 1.2,
+            "description": "Tope de gama. Frenada de F1, pero requiere liquido de alta temperatura."
+        },
+        {
+            "id": 505,
+            "name": "Carbon Ceramic",
+            "category": "BRAKES",
+            "price": 8500,
+            "weight": -18.0,
+            "brakingMultiplier": 1.50,
+            "degradationRate": 0.8,
+            "description": "Discos ceramicos. Ultraligeros y duraderos, pero precio absurdo."
+        }
+    ]
+}
+
+--- ecus.json ---
+{
+    "parts": [
+        {
+            "id": 600,
+            "name": "ECU Stock",
+            "category": "ECU",
+            "price": 0,
+            "weight": 0.0,
+            "accelMultiplier": 1.0,
+            "maxSpeedMultiplier": 1.0,
+            "degradationRate": 1.0,
+            "description": "Computadora de fabrica. Limitada por emisiones y seguridad."
+        },
+        {
+            "id": 601,
+            "name": "Chip Performance",
+            "category": "ECU",
+            "price": 600,
+            "weight": 0.0,
+            "accelMultiplier": 1.05,
+            "maxSpeedMultiplier": 1.03,
+            "degradationRate": 0.9,
+            "description": "Remap basico. Mas potencia sin sacrificar fiabilidad."
+        },
+        {
+            "id": 602,
+            "name": "AEM EMS",
+            "category": "ECU",
+            "price": 1800,
+            "weight": 0.0,
+            "accelMultiplier": 1.12,
+            "maxSpeedMultiplier": 1.08,
+            "degradationRate": 1.0,
+            "description": "ECU standalone. Control total, pero requiere专业知识."
+        },
+        {
+            "id": 603,
+            "name": "Haltech Elite",
+            "category": "ECU",
+            "price": 2800,
+            "weight": 0.0,
+            "accelMultiplier": 1.18,
+            "maxSpeedMultiplier": 1.12,
+            "degradationRate": 1.1,
+            "description": "ECU profesional. Mapeo avanzado, pero complejo de configurar."
+        },
+        {
+            "id": 604,
+            "name": "Motec M1",
+            "category": "ECU",
+            "price": 5500,
+            "weight": 0.0,
+            "accelMultiplier": 1.25,
+            "maxSpeedMultiplier": 1.18,
+            "degradationRate": 1.2,
+            "description": "ECU de competicion. Maximo rendimiento, pero precio de avion."
+        }
+    ]
+}
+
+--- engines.json ---
+{
+    "parts": [
+        {
+            "id": 1,
+            "name": "Honda B16B (Type R)",
+            "category": "ENGINE",
+            "price": 1800,
+            "weight": -15.0,
+            "accelMultiplier": 0.90,
+            "maxSpeedMultiplier": 0.85,
+            "degradationRate": 0.8,
+            "description": "Motor DOHC VTEC de 1.6L. Ligero y girador (8500 RPM), pero bajo torque en bajas."
+        },
+        {
+            "id": 2,
+            "name": "Honda K20A (DC5)",
+            "category": "ENGINE",
+            "price": 3200,
+            "weight": -5.0,
+            "accelMultiplier": 1.05,
+            "maxSpeedMultiplier": 0.95,
+            "degradationRate": 0.9,
+            "description": "i-VTEC 2.0L. Excelente respuesta y fiabilidad. Balance perfecto peso/potencia."
+        },
+        {
+            "id": 3,
+            "name": "Nissan SR20DET",
+            "category": "ENGINE",
+            "price": 2800,
+            "weight": 20.0,
+            "accelMultiplier": 1.15,
+            "maxSpeedMultiplier": 1.10,
+            "degradationRate": 1.1,
+            "description": "2.0L turbo de fabrica. Buen torque medio, pero pesado y consumo alto."
+        },
+        {
+            "id": 4,
+            "name": "Nissan RB26DETT",
+            "category": "ENGINE",
+            "price": 8500,
+            "weight": 80.0,
+            "accelMultiplier": 1.45,
+            "maxSpeedMultiplier": 1.40,
+            "degradationRate": 1.4,
+            "description": "2.6L biturbo legendario. Potencia bruta pero extremadamente pesado y complejo."
+        },
+        {
+            "id": 5,
+            "name": "Toyota 2JZ-GTE",
+            "category": "ENGINE",
+            "price": 9500,
+            "weight": 95.0,
+            "accelMultiplier": 1.50,
+            "maxSpeedMultiplier": 1.55,
+            "degradationRate": 1.3,
+            "description": "3.0L biturbo indestructible. Potencia masiva pero peso brutal."
+        },
+        {
+            "id": 6,
+            "name": "Mitsubishi 4G63",
+            "category": "ENGINE",
+            "price": 2400,
+            "weight": 15.0,
+            "accelMultiplier": 1.10,
+            "maxSpeedMultiplier": 1.05,
+            "degradationRate": 1.0,
+            "description": "2.0L turbo Evo. Robusto y modificable, pero respuesta algo perezosa."
+        },
+        {
+            "id": 7,
+            "name": "Mazda 13B-REW (Rotativo)",
+            "category": "ENGINE",
+            "price": 4200,
+            "weight": -25.0,
+            "accelMultiplier": 1.20,
+            "maxSpeedMultiplier": 1.15,
+            "degradationRate": 1.8,
+            "description": "1.3L biturbo rotativo. Ultraligero y suave, pero consume aceite y se desgasta rapido."
+        },
+        {
+            "id": 8,
+            "name": "Chevrolet LS3 V8",
+            "category": "ENGINE",
+            "price": 6800,
+            "weight": 120.0,
+            "accelMultiplier": 1.55,
+            "maxSpeedMultiplier": 1.45,
+            "degradationRate": 1.2,
+            "description": "6.2L V8 americano. Torque absurdo desde el ralenti, pero pesa como un ancla."
+        },
+        {
+            "id": 9,
+            "name": "Toyota 4A-GE",
+            "category": "ENGINE",
+            "price": 1200,
+            "weight": -20.0,
+            "accelMultiplier": 0.75,
+            "maxSpeedMultiplier": 0.80,
+            "degradationRate": 0.7,
+            "description": "1.6L clasico AE86. Fiable y ligero, pero potencia modesta."
+        },
+        {
+            "id": 10,
+            "name": "Subaru EJ20 Boxer",
+            "category": "ENGINE",
+            "price": 2600,
+            "weight": 10.0,
+            "accelMultiplier": 1.08,
+            "maxSpeedMultiplier": 1.02,
+            "degradationRate": 1.1,
+            "description": "2.0L turbo plano. Centro de gravedad bajo, pero propenso a sobrecalentamiento."
+        }
+    ]
+}
+
+--- nitros.json ---
+{
+    "parts": [
+        {
+            "id": 700,
+            "name": "Sin Nitro",
+            "category": "NITRO",
+            "price": 0,
+            "weight": 0.0,
+            "nitroDuration": 0.0,
+            "nitroBoost": 1.0,
+            "degradationRate": 1.0,
+            "description": "Sin sistema de oxido nitroso. Puro motor."
+        },
+        {
+            "id": 701,
+            "name": "NOS Street Shot",
+            "category": "NITRO",
+            "price": 1200,
+            "weight": 20.0,
+            "nitroDuration": 3.0,
+            "nitroBoost": 1.3,
+            "degradationRate": 1.0,
+            "description": "Kit basico de 50hp. 3 segundos de boost modesto."
+        },
+        {
+            "id": 702,
+            "name": "NOS Power Shot",
+            "category": "NITRO",
+            "price": 2800,
+            "weight": 35.0,
+            "nitroDuration": 5.0,
+            "nitroBoost": 1.5,
+            "degradationRate": 1.2,
+            "description": "Kit de 100hp. 5 segundos de boost fuerte."
+        },
+        {
+            "id": 703,
+            "name": "NOS Pro Shot",
+            "category": "NITRO",
+            "price": 5200,
+            "weight": 50.0,
+            "nitroDuration": 8.0,
+            "nitroBoost": 1.8,
+            "degradationRate": 1.4,
+            "description": "Kit de 150hp. 8 segundos de boost brutal."
+        },
+        {
+            "id": 704,
+            "name": "NOS Pro Race",
+            "category": "NITRO",
+            "price": 8500,
+            "weight": 65.0,
+            "nitroDuration": 10.0,
+            "nitroBoost": 2.0,
+            "degradationRate": 1.6,
+            "description": "Kit de 200hp. 10 segundos de boost extremo, pero peso y desgaste alto."
+        }
+    ]
+}
+
+--- suspensions.json ---
+{
+    "parts": [
+        {
+            "id": 300,
+            "name": "Suspension Stock",
+            "category": "SUSPENSION",
+            "price": 0,
+            "weight": 0.0,
+            "handlingMultiplier": 1.0,
+            "degradationRate": 1.0,
+            "description": "Suspension de fabrica. Comoda pero blanda para uso deportivo."
+        },
+        {
+            "id": 301,
+            "name": "Tein S.Tech",
+            "category": "SUSPENSION",
+            "price": 800,
+            "weight": -2.0,
+            "handlingMultiplier": 1.10,
+            "degradationRate": 0.9,
+            "description": "Muelles deportivos basicos. Mejora respuesta sin sacrificar mucho confort."
+        },
+        {
+            "id": 302,
+            "name": "KW Variant 2",
+            "category": "SUSPENSION",
+            "price": 2800,
+            "weight": 0.0,
+            "handlingMultiplier": 1.25,
+            "degradationRate": 1.0,
+            "description": "Coilovers ajustables. Balance perfecto entre calle y pista."
+        },
+        {
+            "id": 303,
+            "name": "Bilstein PSS10",
+            "category": "SUSPENSION",
+            "price": 3500,
+            "weight": -3.0,
+            "handlingMultiplier": 1.30,
+            "degradationRate": 1.1,
+            "description": "Calidad alemana. 10 posiciones de ajuste, pero rigida en baches."
+        },
+        {
+            "id": 304,
+            "name": "Ohlins Road & Track",
+            "category": "SUSPENSION",
+            "price": 5800,
+            "weight": -5.0,
+            "handlingMultiplier": 1.40,
+            "degradationRate": 1.2,
+            "description": "Tope de gama. Respuesta excepcional, pero mantenimiento especializado."
+        },
+        {
+            "id": 305,
+            "name": "Air Suspension",
+            "category": "SUSPENSION",
+            "price": 4200,
+            "weight": 25.0,
+            "handlingMultiplier": 0.85,
+            "degradationRate": 1.4,
+            "description": "Suspension neumatica. Altura ajustable, pero pesada y poco deportiva."
+        },
+        {
+            "id": 306,
+            "name": "Drift Spec Suspension",
+            "category": "SUSPENSION",
+            "price": 2200,
+            "weight": 5.0,
+            "handlingMultiplier": 0.90,
+            "gripMultiplier": 0.85,
+            "degradationRate": 1.3,
+            "description": "Configurada para derrapes. Menos agarre trasero, mas control en slide."
+        }
+    ]
+}
+
+--- tires.json ---
+{
+    "parts": [
+        {
+            "id": 400,
+            "name": "Neumaticos Stock",
+            "category": "TIRES",
+            "price": 0,
+            "weight": 0.0,
+            "gripMultiplier": 1.0,
+            "degradationRate": 1.0,
+            "description": "Gomas de fabrica. Duraderas pero agarre limitado."
+        },
+        {
+            "id": 401,
+            "name": "Michelin Pilot Sport",
+            "category": "TIRES",
+            "price": 800,
+            "weight": 0.0,
+            "gripMultiplier": 1.15,
+            "degradationRate": 1.2,
+            "description": "Deportivos de calle. Buen agarre en seco y mojado."
+        },
+        {
+            "id": 402,
+            "name": "Bridgestone Potenza",
+            "category": "TIRES",
+            "price": 900,
+            "weight": -2.0,
+            "gripMultiplier": 1.20,
+            "degradationRate": 1.3,
+            "description": "Alto rendimiento. Excelente respuesta, pero se gastan rapido."
+        },
+        {
+            "id": 403,
+            "name": "Yokohama Advan Neova",
+            "category": "TIRES",
+            "price": 1200,
+            "weight": 2.0,
+            "gripMultiplier": 1.30,
+            "degradationRate": 1.4,
+            "description": "Semi-slick de calle. Agarre extremo en seco, peligroso en mojado."
+        },
+        {
+            "id": 404,
+            "name": "Toyo R888R",
+            "category": "TIRES",
+            "price": 1800,
+            "weight": 3.0,
+            "gripMultiplier": 1.40,
+            "degradationRate": 1.6,
+            "description": "Track day semi-slick. Agarre brutal, pero duran pocas carreras."
+        },
+        {
+            "id": 405,
+            "name": "Drift Tires",
+            "category": "TIRES",
+            "price": 600,
+            "weight": -3.0,
+            "gripMultiplier": 0.75,
+            "degradationRate": 1.5,
+            "description": "Compuesto duro trasero. Facilita derrapes, pero poco agarre general."
+        },
+        {
+            "id": 406,
+            "name": "Slick Racing",
+            "category": "TIRES",
+            "price": 2500,
+            "weight": 5.0,
+            "gripMultiplier": 1.55,
+            "degradationRate": 1.8,
+            "description": "Slicks de competicion. Maximo agarre, pero ilegales en calle y duran nada."
+        }
+    ]
+}
+
+--- transmissions.json ---
+{
+    "parts": [
+        {
+            "id": 200,
+            "name": "Transmision Stock",
+            "category": "TRANSMISSION",
+            "price": 0,
+            "weight": 0.0,
+            "handlingMultiplier": 1.0,
+            "degradationRate": 1.0,
+            "description": "Caja de cambios de fabrica. Funcional pero lenta en cambios."
+        },
+        {
+            "id": 201,
+            "name": "Close-Ratio Gearbox",
+            "category": "TRANSMISSION",
+            "price": 1800,
+            "weight": -5.0,
+            "handlingMultiplier": 1.15,
+            "degradationRate": 1.1,
+            "description": "Relaciones cerradas. Cambios rapidos y en el powerband, pero velocidades finales bajas."
+        },
+        {
+            "id": 202,
+            "name": "Sequential Racing",
+            "category": "TRANSMISSION",
+            "price": 4500,
+            "weight": -12.0,
+            "handlingMultiplier": 1.30,
+            "degradationRate": 1.3,
+            "description": "Caja secuencial de competicion. Cambios instantaneos, pero mantenimiento costoso."
+        },
+        {
+            "id": 203,
+            "name": "Dog-Box Straight Cut",
+            "category": "TRANSMISSION",
+            "price": 6200,
+            "weight": -8.0,
+            "handlingMultiplier": 1.40,
+            "degradationRate": 1.5,
+            "description": "Engranajes rectos. Cambios brutales y ruidosos, pero desgaste acelerado."
+        },
+        {
+            "id": 204,
+            "name": "LSD 1.5 Way",
+            "category": "TRANSMISSION",
+            "price": 2200,
+            "weight": 3.0,
+            "handlingMultiplier": 1.20,
+            "degradationRate": 1.0,
+            "description": "Diferencial de deslizamiento limitado. Mejor traccion en curvas, pero peso extra."
+        },
+        {
+            "id": 205,
+            "name": "LSD 2 Way",
+            "category": "TRANSMISSION",
+            "price": 2800,
+            "weight": 4.0,
+            "handlingMultiplier": 1.25,
+            "degradationRate": 1.1,
+            "description": "LSD agresivo. Bloqueo en aceleracion y frenada, pero subviraje en entrada de curva."
+        }
+    ]
+}
+
+--- turbos.json ---
+{
+    "parts": [
+        {
+            "id": 100,
+            "name": "Garrett T25",
+            "category": "TURBO",
+            "price": 1100,
+            "weight": 6.0,
+            "accelMultiplier": 1.08,
+            "maxSpeedMultiplier": 1.05,
+            "turboLag": 0.15,
+            "degradationRate": 0.8,
+            "description": "Turbo pequeño de respuesta instantanea. Boost modesto pero cero lag."
+        },
+        {
+            "id": 101,
+            "name": "Garrett T28",
+            "category": "TURBO",
+            "price": 1800,
+            "weight": 8.0,
+            "accelMultiplier": 1.18,
+            "maxSpeedMultiplier": 1.15,
+            "turboLag": 0.3,
+            "degradationRate": 0.9,
+            "description": "Equilibrio perfecto respuesta/potencia. El favorito del street tuning."
+        },
+        {
+            "id": 102,
+            "name": "Garrett GT2871R",
+            "category": "TURBO",
+            "price": 2800,
+            "weight": 12.0,
+            "accelMultiplier": 1.30,
+            "maxSpeedMultiplier": 1.28,
+            "turboLag": 0.5,
+            "degradationRate": 1.1,
+            "description": "Turbo intermedio con buen spool. Lag moderado pero boost fuerte."
+        },
+        {
+            "id": 103,
+            "name": "Garrett GT3076R",
+            "category": "TURBO",
+            "price": 4200,
+            "weight": 18.0,
+            "accelMultiplier": 1.45,
+            "maxSpeedMultiplier": 1.42,
+            "turboLag": 0.9,
+            "degradationRate": 1.3,
+            "description": "Turbo grande para alta potencia. Lag notable pero empuje brutal en altas RPM."
+        },
+        {
+            "id": 104,
+            "name": "Garrett GT3582R",
+            "category": "TURBO",
+            "price": 5800,
+            "weight": 22.0,
+            "accelMultiplier": 1.60,
+            "maxSpeedMultiplier": 1.55,
+            "turboLag": 1.4,
+            "degradationRate": 1.5,
+            "description": "Bestia de pista. Lag extremo en bajas, pero potencia devastadora arriba."
+        },
+        {
+            "id": 105,
+            "name": "BorgWarner EFR 6758",
+            "category": "TURBO",
+            "price": 6500,
+            "weight": 15.0,
+            "accelMultiplier": 1.52,
+            "maxSpeedMultiplier": 1.50,
+            "turboLag": 0.7,
+            "degradationRate": 1.2,
+            "description": "Tecnologia moderna. Respuesta rapida para su tamaño, pero costoso."
+        },
+        {
+            "id": 106,
+            "name": "Holset HX35",
+            "category": "TURBO",
+            "price": 1500,
+            "weight": 20.0,
+            "accelMultiplier": 1.25,
+            "maxSpeedMultiplier": 1.22,
+            "turboLag": 0.8,
+            "degradationRate": 0.9,
+            "description": "Turbo diesel industrial adaptado. Barato y robusto, pero pesado y lento."
+        },
+        {
+            "id": 107,
+            "name": "Twin Turbo Setup",
+            "category": "TURBO",
+            "price": 8500,
+            "weight": 30.0,
+            "accelMultiplier": 1.65,
+            "maxSpeedMultiplier": 1.60,
+            "turboLag": 1.0,
+            "degradationRate": 1.7,
+            "description": "Configuracion biturbo paralela. Potencia maxima, pero complejidad y mantenimiento extremo."
+        }
+    ]
+}
+
+--- cars_info.json ---
+{
+    "cars": [
+        {
+            "id": "ae86",
+            "displayName": "Toyota Sprinter Trueno",
+            "year": 1983,
+            "horsepower": 130,
+            "description": "El Toyota AE86, conocido como 'Hachi-Roku', es mucho mas que un simple cupe de los 80. Su motor 4A-GE de 1.6 litros con tecnologia DOHC y 16 valvulas revoluciono el concepto de motor aspirado japones. Con un chasis ultraligero de apenas 950 kg y traccion trasera pura, el AE86 se convirtio en el arma definitiva para las carreras de montaña. Su distribucion de peso casi perfecta y su suspension trasera de eje rigido lo hacen propenso al sobreviraje controlado, lo que lo convirtio en el rey indiscutible del drifting.",
+            "quote": "\"En las manos correctas, este coche puede vencer a cualquiera.\"",
+            "championships": "Campeonato de Turismos Japones (1985) - Clase 1600cc. Campeonato Fuji Freshman (1984-1987). Multiples titulos en D1 Grand Prix.",
+            "engine": "4A-GE 1.6L DOHC 16V",
+            "transmission": "Manual 5 velocidades T50",
+            "weightDist": "53% delantero / 47% trasero"
+        },
+        {
+            "id": "charger",
+            "displayName": "Dodge Charger R/T",
+            "year": 1969,
+            "horsepower": 425,
+            "description": "El Dodge Charger R/T de 1969 representa la era dorada del muscle car americano. Equipado con el legendario motor Hemi V8 de 426 pulgadas cubicas, generaba mas de 425 caballos que llegaban a las ruedas traseras a traves de una transmision manual de 4 velocidades. Su diseno fastback con la parrilla dividida y las puertas ocultas lo convirtio en un icono instantaneo. En NASCAR, el Charger 500 y posteriormente el Daytona dominaron los ovalos con velocidades superiores a 320 km/h.",
+            "quote": "\"No hay sustituto para las pulgadas cubicas.\"",
+            "championships": "NASCAR Grand National (1969-1970) con Bobby Isaac. Multiple ganador en NHRA Drag Racing. Campeonato de Turismos Trans-Am.",
+            "engine": "426 Hemi V8 7.0L",
+            "transmission": "Manual 4 velocidades A833",
+            "weightDist": "58% delantero / 42% trasero"
+        },
+        {
+            "id": "integra",
+            "displayName": "Acura Integra Type R",
+            "year": 1998,
+            "horsepower": 195,
+            "description": "El Acura Integra Type R DC2 es la prueba de que la traccion delantera puede ser emocionante. Honda creo un motor B18C5 capaz de girar a 8400 RPM con una suavidad increible gracias a su tecnologia VTEC. El chasis fue aligerado con vidrios mas finos, menos insonorizacion y llantas de aleacion Enkei. Cada Type R fue ensamblado a mano en la fabrica de Suzuka. En competicion, destrozo records en la categoria de turismos FWD.",
+            "quote": "\"Las revoluciones no mienten: 8400 RPM de pura perfeccion.\"",
+            "championships": "Campeonato IMSA Speedvision Cup (1998-2000). SCCA World Challenge Touring Car. Records de vuelta en Nurburgring Nordschleife para traccion delantera.",
+            "engine": "B18C5 1.8L DOHC VTEC",
+            "transmission": "Manual 5 velocidades LSD",
+            "weightDist": "62% delantero / 38% trasero"
+        },
+        {
+            "id": "lan_evo",
+            "displayName": "Mitsubishi Lancer Evolution VII",
+            "year": 2001,
+            "horsepower": 276,
+            "description": "El Lancer Evolution VII es la septima iteracion de la leyenda de los rallies. Desarrollado por Mitsubishi para dominar el Campeonato Mundial de Rally, el Evo VII incorporaba el sistema Active Yaw Control que redistribuye electronicamente el par entre las ruedas traseras. Su motor 4G63 turboalimentado fue oficialmente declarado con 276 caballos, aunque las pruebas independientes siempre mostraron cifras superiores a 300 HP. Tommi Makinen gano cuatro titulos consecutivos con el Evo.",
+            "quote": "\"Nacido en los tramos. Perfeccionado en el asfalto.\"",
+            "championships": "WRC Campeonato de Pilotos (1996-1999) con Tommi Makinen. Campeonato Asia-Pacifico de Rally (2001-2003). Multiples titulos en SCCA ProRally.",
+            "engine": "4G63 2.0L Turbo I4",
+            "transmission": "Manual 6 velocidades AYC",
+            "weightDist": "60% delantero / 40% trasero"
+        }
+    ]
+}

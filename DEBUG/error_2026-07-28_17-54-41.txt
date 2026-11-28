@@ -1,0 +1,4033 @@
+COMPILACIÓN: 2026-07-28_17-54-41
+ESTADO: FALLIDA
+
+============================================================
+ERRORES DE COMPILACIÓN:
+============================================================
+src/core/config.c:2:10: fatal error: raylib.h: No such file or directory
+    2 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+src/core/main.c:1:10: fatal error: raylib.h: No such file or directory
+    1 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from src/gameplay/camera.c:1:
+include/gameplay/camera.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from src/gameplay/car.c:1:
+include/gameplay/car.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from include/gameplay/gameplay.h:5,
+                 from src/gameplay/gameplay.c:1:
+include/gameplay/car.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from src/gameplay/physics.c:2:
+include/gameplay/car.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from src/gameplay/track.c:1:
+include/gameplay/track.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from include/systems/garage.h:5,
+                 from src/systems/garage.c:1:
+include/gameplay/car.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from src/systems/input.c:1:
+include/systems/input.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+src/systems/parts.c:3:10: fatal error: raylib.h: No such file or directory
+    3 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from include/systems/tuning.h:4,
+                 from src/systems/tuning.c:1:
+include/gameplay/car.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from include/ui/hud.h:4,
+                 from src/ui/hud.c:1:
+include/gameplay/car.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from include/ui/menu.h:5,
+                 from src/ui/menu.c:1:
+include/gameplay/car.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from src/ui/options.c:2:
+include/systems/input.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from include/ui/tuning_menu.h:5,
+                 from src/ui/tuning_menu.c:1:
+include/gameplay/car.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+In file included from src/ui/ui_core.c:1:
+include/ui/ui_core.h:4:10: fatal error: raylib.h: No such file or directory
+    4 | #include "raylib.h"
+      |          ^~~~~~~~~~
+compilation terminated.
+
+============================================================
+ARCHIVOS CON ERRORES Y SCRIPT DE BUILD:
+============================================================
+
+--- build.sh ---
+#!/bin/bash
+
+# ============================================================
+# BUILD & SNAPSHOT - V.E.I.N SPEEDCORE
+# ============================================================
+
+SNAPSHOT_DIR="snapshots"
+DEBUG_DIR="DEBUG"
+ARCHIVE_DIR="$SNAPSHOT_DIR/archive"
+LATEST_DIR="$SNAPSHOT_DIR/latest"
+
+mkdir -p "$DEBUG_DIR"
+mkdir -p "$ARCHIVE_DIR"
+mkdir -p "$LATEST_DIR"
+
+TIMESTAMP=$(date +"%Y-%m-%d_%H-%M-%S")
+
+# ============================================================
+# 1. COMPILAR
+# ============================================================
+INCLUDES="-Iinclude/core -Iinclude/gameplay -Iinclude/systems -Iinclude/ui"
+SOURCES="src/core/*.c src/gameplay/*.c src/systems/*.c src/ui/*.c"
+LIBS="-L/usr/lib/x86_64-linux-gnu -lraylib -lGL -lm -lpthread -ldl -lrt -lX11"
+
+COMPILE_OUTPUT=$(gcc $SOURCES $INCLUDES -o vein $LIBS 2>&1)
+COMPILE_STATUS=$?
+
+# ============================================================
+# 2. SI HAY ERROR - GUARDAR SNAPSHOT DE ERROR
+# ============================================================
+if [ $COMPILE_STATUS -ne 0 ]; then
+    ERROR_FILE="$DEBUG_DIR/error_$TIMESTAMP.txt"
+    
+    {
+        echo "COMPILACIÓN: $TIMESTAMP"
+        echo "ESTADO: FALLIDA"
+        echo ""
+        echo "============================================================"
+        echo "ERRORES DE COMPILACIÓN:"
+        echo "============================================================"
+        echo "$COMPILE_OUTPUT"
+        echo ""
+        echo "============================================================"
+        echo "ARCHIVOS CON ERRORES Y SCRIPT DE BUILD:"
+        echo "============================================================"
+        
+        # Extraer nombres de archivo del error
+        ERROR_FILES=$(echo "$COMPILE_OUTPUT" | grep -oE '(src|include)/[a-zA-Z0-9_/.-]+\.[ch]' | grep -Evi 'cjson\.(c|h)' | sort -u)
+        
+        # Incluir el build.sh también
+        echo ""
+        echo "--- build.sh ---"
+        cat "$0"
+        
+        for file in $ERROR_FILES; do
+            if [ -f "$file" ]; then
+                echo ""
+                echo "RUTA: $(realpath "$file")"
+                echo "LÍNEAS: $(wc -l < "$file")"
+                echo "CONTENIDO:"
+                cat "$file"
+            fi
+        done
+    } > "$ERROR_FILE"
+    
+    echo ""
+    echo "[ERROR] Compilación fallida."
+    echo ""
+    echo "=== RESUMEN DE ERRORES ==="
+    echo "$COMPILE_OUTPUT" | grep "error:" | head -10
+    ERROR_COUNT=$(echo "$COMPILE_OUTPUT" | grep -c "error:")
+    echo "Total errores: $ERROR_COUNT"
+    echo ""
+    echo "[DEBUG] Snapshot de error guardada en: $ERROR_FILE"
+    
+    # Limitar a 50 snapshots de error
+    ls -t "$DEBUG_DIR"/error_*.txt 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
+    echo "[INFO] $(ls "$DEBUG_DIR" 2>/dev/null | grep -c 'error_')/50 snapshots de error en DEBUG/"
+    
+    exit 1
+fi
+
+# ============================================================
+# 3. COMPILACIÓN EXITOSA - GENERAR SNAPSHOTS POR MÓDULO
+# ============================================================
+echo "[OK] Compilación exitosa."
+
+# --- core ---
+{
+    echo "=== CORE ==="
+    echo "--- build.sh ---"
+    cat "$0"
+    for f in src/core/*.c include/core/*.h; do
+        [ -f "$f" ] || continue
+        echo ""
+        echo "--- $(basename $f) ---"
+        cat "$f"
+    done
+} > "$LATEST_DIR/core.txt"
+
+# --- gameplay ---
+{
+    echo "=== GAMEPLAY ==="
+    for f in src/gameplay/*.c include/gameplay/*.h; do
+        [ -f "$f" ] || continue
+        echo ""
+        echo "--- $(basename $f) ---"
+        cat "$f"
+    done
+} > "$LATEST_DIR/gameplay.txt"
+
+# --- systems ---
+{
+    echo "=== SYSTEMS ==="
+    for f in src/systems/*.c include/systems/*.h; do
+        [ -f "$f" ] || continue
+        echo ""
+        echo "--- $(basename $f) ---"
+        cat "$f"
+    done
+} > "$LATEST_DIR/systems.txt"
+
+# --- ui ---
+{
+    echo "=== UI ==="
+    for f in src/ui/*.c include/ui/*.h; do
+        [ -f "$f" ] || continue
+        echo ""
+        echo "--- $(basename $f) ---"
+        cat "$f"
+    done
+} > "$LATEST_DIR/ui.txt"
+
+# --- assets ---
+{
+    echo "=== ASSETS ==="
+    for f in assets/data/cars/*.json assets/data/parts/*.json assets/data/cars_info.json; do
+        [ -f "$f" ] || continue
+        echo ""
+        echo "--- $(basename $f) ---"
+        cat "$f"
+    done
+} > "$LATEST_DIR/assets.txt"
+
+echo "[SNAPSHOT] Módulos actualizados en $LATEST_DIR/"
+
+# ============================================================
+# 4. ARCHIVAR SI HAY CAMBIOS
+# ============================================================
+CHANGED=false
+for mod in core gameplay systems ui assets; do
+    if [ -f "$LATEST_DIR/$mod.txt" ]; then
+        if [ ! -f "$ARCHIVE_DIR/latest/$mod.txt" ] || \
+           ! diff -q "$LATEST_DIR/$mod.txt" "$ARCHIVE_DIR/latest/$mod.txt" > /dev/null 2>&1; then
+            CHANGED=true
+            break
+        fi
+    fi
+done
+
+if $CHANGED; then
+    ARCHIVE_TIMESTAMP="$ARCHIVE_DIR/$TIMESTAMP"
+    mkdir -p "$ARCHIVE_TIMESTAMP"
+    cp "$LATEST_DIR"/*.txt "$ARCHIVE_TIMESTAMP/"
+    echo "[ARCHIVE] Backup completo guardado en $ARCHIVE_TIMESTAMP"
+    
+    # Actualizar enlace simbólico "latest"
+    rm -f "$ARCHIVE_DIR/latest"
+    ln -sf "$TIMESTAMP" "$ARCHIVE_DIR/latest"
+else
+    echo "[SNAPSHOT] Sin cambios respecto al último backup."
+fi
+
+# Limitar a 50 archives históricos
+ls -dt "$ARCHIVE_DIR"/*/ 2>/dev/null | tail -n +51 | xargs rm -rf 2>/dev/null
+echo "[INFO] $(ls -1d "$ARCHIVE_DIR"/*/ 2>/dev/null | wc -l) archivos históricos"
+
+# ============================================================
+# 5. EJECUTAR
+# ============================================================
+echo "[OK] Ejecutando V.E.I.N Speedcore..."
+./vein
+
+RUTA: /home/ansmoun/Vein/include/gameplay/camera.h
+LÍNEAS: 10
+CONTENIDO:
+#ifndef CAMERA_H
+#define CAMERA_H
+
+#include "raylib.h"
+#include "car.h"
+
+// Actualiza la posición, objetivo y vector UP de la cámara con físicas suavizadas
+void UpdateGameplayCamera(Camera3D *camera, const Car *playerCar, float dt);
+
+#endif
+
+RUTA: /home/ansmoun/Vein/include/gameplay/car.h
+LÍNEAS: 116
+CONTENIDO:
+#ifndef CAR_H
+#define CAR_H
+
+#include "raylib.h"
+
+// Forward declaration para evitar include circular
+struct CarTuning;
+
+typedef enum {
+    DRIVE_FWD,
+    DRIVE_RWD,
+    DRIVE_AWD
+} DriveType;
+
+typedef struct Car {
+    Vector3 position;
+    float rotation;
+
+    float speed;
+    float velocityX;
+    float velocityZ;
+    float velocityY;
+    bool isGrounded;
+
+    float pitch;
+    float roll;
+    float targetPitch;
+    float targetRoll;
+
+    float weight;
+    float maxSpeed;
+    float acceleration;
+    float braking;
+    float friction;
+    float turnSpeed;
+    float tireScrub;
+    float weightTransferAcceleration;
+    float weightTransferBraking;
+    float bodyRollIntensity;
+    float suspensionStiffness;
+
+    float maxRpm;
+    float gearMaxSpeeds[5];
+    float shiftDelay;
+    int currentGear;
+    float rpm;
+    float shiftTimer;
+    float revLimiterTimer;
+
+    float visualSlipAngle;
+    float angularVelocity;
+    float driftMomentum;
+    float lastTurnInput;
+
+    float steeringResponse;
+    float yawMultiplier;
+    float driftSensitivity;
+    float yawInertia;
+    float lateralGripMultiplier;
+    float handbrakeGripReduction;
+    float handbrakeTorque;
+    float slipThreshold;
+    float dragLongitudinal;
+    float frictionLateral;
+    float gForceMultiplier;
+    float maxRoll;
+    // Parámetros de motor (desde JSON)
+	float torqueLow;
+	float torqueMid;
+	float torqueHigh;
+	float gearMultipliers[5];
+	float startResistance;
+	float startResistanceSpeed;
+	float revLimiterForce;
+	float revLimiterMargin;
+	float revLimiterPeriod;
+	float revLimiterCut;
+
+	// Parámetros de giro (desde JSON)
+	float turnAngleMultiplier;
+	float turnAngleHighFactor;
+
+	// Parámetros de física (desde JSON)
+	float groundEffectMultiplier;
+	float baseGripMultiplier;
+	float engineBrakeInertia;
+
+	// Parámetros de cambios (desde JSON)
+	float shiftUpDelay;
+	float shiftDownDelay;
+
+	// Parámetros de ralentí (desde JSON)
+	float rpmIdle;
+	float rpmIdleAccel;
+
+	// Parámetros visuales (desde JSON)
+	float pitchAccel;
+	float pitchBrake;
+	float pitchSpeed;
+	float rollSpeed;
+
+	// Parámetros de derrape (desde JSON)
+	float driftRise;
+	float driftFall;
+
+    DriveType driveType;
+    char carId[64];
+
+    // Puntero al estado de tuning (NULL si no aplica)
+    struct CarTuning* tuning;
+} Car;
+
+void InitCarFromJSON(Car *car, const char *filename);
+void UpdateCarDriving(Car *car, float dt);
+
+#endif
+
+RUTA: /home/ansmoun/Vein/include/gameplay/gameplay.h
+LÍNEAS: 11
+CONTENIDO:
+#ifndef GAMEPLAY_H
+#define GAMEPLAY_H
+
+#include "common.h"
+#include "car.h"
+#include "camera.h"
+
+void UpdateGameplayState(Car *playerCar, Camera3D *camera, GameState *state, float dt);
+void DrawGameplayState(const Camera3D *camera, const Car *playerCar, const char *carName, bool devMode);
+
+#endif
+
+RUTA: /home/ansmoun/Vein/include/gameplay/track.h
+LÍNEAS: 12
+CONTENIDO:
+#ifndef TRACK_H
+#define TRACK_H
+
+#include "raylib.h"
+
+// Inicializa las posiciones y dimensiones del circuito de pruebas estático
+void InitTestTrack(void);
+
+// Renderiza los componentes de la pista y la rejilla de flujo óptico en el espacio 3D
+void DrawTestTrack(void);
+
+#endif // TRACK_H
+
+RUTA: /home/ansmoun/Vein/include/systems/garage.h
+LÍNEAS: 35
+CONTENIDO:
+#ifndef GARAGE_H
+#define GARAGE_H
+
+#include "common.h"
+#include "car.h"
+#include "tuning.h"
+
+// Información de presentación de un coche (desde cars_info.json)
+typedef struct {
+    char id[64];
+    char displayName[64];
+    int year;
+    int horsepower;
+    char description[256];
+    char quote[128];
+    char championships[256];
+    char engine[64];
+    char transmission[64];
+    char weightDist[64];
+} CarInfo;
+
+void InitGarage(void);
+void CloseGarage(void);
+
+const char* GetSelectedCarFile(void);
+const char* GetSelectedCarName(void);
+CarTuning* GetPlayerTuning(void);
+
+// Obtiene la info de presentación de un coche por ID
+const CarInfo* GetCarInfo(const char* carId);
+
+void UpdateGarageState(GameState *state, Car *playerCar);
+void DrawGarageState(void);
+
+#endif
+
+RUTA: /home/ansmoun/Vein/include/systems/input.h
+LÍNEAS: 43
+CONTENIDO:
+#ifndef INPUT_H
+#define INPUT_H
+
+#include "raylib.h"
+#include <stdbool.h>
+
+typedef enum {
+    INPUT_ACCELERATE,
+    INPUT_BRAKE,
+    INPUT_LEFT,
+    INPUT_RIGHT,
+    INPUT_HANDBRAKE,
+    INPUT_NITRO,
+    INPUT_ACTION_COUNT
+} GameAction;
+
+struct Car;
+
+void InitInputSystem(void);
+int GetActionKey(GameAction action);
+void SetActionKey(GameAction action, int key);
+bool IsActionDown(GameAction action);
+bool IsActionPressed(GameAction action);
+
+bool IsMenuUpPressed(void);
+bool IsMenuDownPressed(void);
+bool IsMenuLeftPressed(void);
+bool IsMenuRightPressed(void);
+bool IsMenuConfirmPressed(void);
+
+void UpdateSystemInputs(bool *devMode);
+void UpdateDeveloperShortcuts(bool *devMode, struct Car *playerCar);
+
+bool IsMenuGaragePressed(void);
+bool IsGameplayExitPressed(void);
+bool IsTriggerDialoguePressed(void);
+bool IsDialogueAdvancePressed(void);
+bool IsGameplayHandbrakePressed(void);
+bool IsGameplayNitroDown(void);
+
+const char* GetKeyNameStr(int key);
+
+#endif
+
+RUTA: /home/ansmoun/Vein/include/systems/tuning.h
+LÍNEAS: 76
+CONTENIDO:
+#ifndef TUNING_H
+#define TUNING_H
+
+#include "car.h"
+#include "parts.h"
+
+#define MAX_PRESETS 5
+
+typedef struct {
+    float engineWear;
+    float turboWear;
+    float transmissionWear;
+    float suspensionWear;
+    float tiresWear;
+    float brakesWear;
+    float ecuWear;
+    float nitroWear;
+} WearState;
+
+typedef struct CarTuning {  // ← AGREGAR "CarTuning" después de "struct"
+    int enginePartId;
+    int turboPartId;
+    int transmissionPartId;
+    int suspensionPartId;
+    int tiresPartId;
+    int brakesPartId;
+    int ecuPartId;
+    int nitroSystemId;
+    
+    float nitroRemaining;
+    bool nitroActive;
+    
+    WearState wear;
+    
+    int currentPreset;
+} CarTuning;
+
+typedef struct {
+    char name[32];
+    int enginePartId;
+    int turboPartId;
+    int transmissionPartId;
+    int suspensionPartId;
+    int tiresPartId;
+    int brakesPartId;
+    int ecuPartId;
+    int nitroSystemId;
+} TuningPreset;
+
+void InitTuningSystem(void);
+void CloseTuningSystem(void);
+
+void InitCarTuning(CarTuning* tuning);
+void ApplyTuningToCar(Car* car, const CarTuning* tuning);
+void UpdateTuningWear(CarTuning* tuning, const Car* car, float dt);
+
+void SetPartInstalled(CarTuning* tuning, PartCategory category, int partId);
+int GetInstalledPartId(const CarTuning* tuning, PartCategory category);
+
+void SaveCarTuning(const CarTuning* tuning, const char* carName);
+bool LoadCarTuning(CarTuning* tuning, const char* carName);
+
+void SavePreset(const CarTuning* tuning, int presetIndex, const char* presetName);
+void LoadPreset(CarTuning* tuning, int presetIndex);
+int GetPresetCount(const char* carName);
+
+float GetTotalPartsWeight(const CarTuning* tuning);
+float GetTotalPartsCost(const CarTuning* tuning);
+
+void RepairPart(CarTuning* tuning, PartCategory category, bool fullRepair);
+float GetPartWear(const CarTuning* tuning, PartCategory category);
+
+void UseNitro(CarTuning* tuning, float dt);
+void ResetNitro(CarTuning* tuning);
+
+#endif
+
+RUTA: /home/ansmoun/Vein/include/ui/hud.h
+LÍNEAS: 11
+CONTENIDO:
+#ifndef HUD_H
+#define HUD_H
+
+#include "car.h"
+
+// Renderiza toda la interfaz de conducción (velocímetro, marchas, tacómetro y alertas)
+void DrawCarHUD(const Car *car);
+// HUD de diagnóstico para desarrollo (activar con F1)
+void DrawPhysicsDebugHUD(const Car *car);
+
+#endif // HUD_H
+
+RUTA: /home/ansmoun/Vein/include/ui/menu.h
+LÍNEAS: 36
+CONTENIDO:
+#ifndef MENU_H
+#define MENU_H
+
+#include "common.h"
+#include "car.h"
+
+typedef enum {
+    MAIN_MENU_CAREER,
+    MAIN_MENU_QUICK_RACE,
+    MAIN_MENU_GARAGE,
+    MAIN_MENU_EXTRAS,
+    MAIN_MENU_OPTIONS,
+    MAIN_MENU_COUNT
+} MainMenuLine;
+
+// Logo
+void UpdateLogoState(GameState *state, float dt);
+void DrawLogoState(void);
+
+// Menú principal
+void UpdateMenuState(GameState *state, Car *playerCar);
+void DrawMenuState(void);
+
+// Diálogos
+void UpdateDialogueState(GameState *state);
+void DrawDialogueState(void);
+
+// Extras
+void UpdateExtrasState(GameState *state);
+void DrawExtrasState(void);
+
+// Carrera rápida
+void UpdateQuickRaceState(GameState *state);
+void DrawQuickRaceState(void);
+
+#endif
+
+RUTA: /home/ansmoun/Vein/include/ui/tuning_menu.h
+LÍNEAS: 13
+CONTENIDO:
+#ifndef TUNING_MENU_H
+#define TUNING_MENU_H
+
+#include "common.h"
+#include "car.h"
+#include "tuning.h"
+#include "parts.h"
+
+void InitTuningMenu(void);
+void UpdateTuningMenu(GameState *state, Car *playerCar);
+void DrawTuningMenu(const Car *playerCar);
+
+#endif
+
+RUTA: /home/ansmoun/Vein/include/ui/ui_core.h
+LÍNEAS: 32
+CONTENIDO:
+#ifndef UI_CORE_H
+#define UI_CORE_H
+
+#include "raylib.h"
+
+typedef struct {
+    const char* label;
+    const char* description;
+    bool isSelected;
+} UIOption;
+
+typedef struct {
+    Rectangle bounds;
+    Color fillColor;
+    Color borderColor;
+    float borderThickness;
+} UIPanel;
+
+float UIGetPulse(void);
+float UIGetScale(void);
+void UI_SetScale(float scale);
+
+void UIDrawBackground(void);
+void UIDrawOptionsBackground(void);
+void UIDrawMenuBackground(void);
+void UIDrawGarageBackground(void);
+void UIDrawPanel(UIPanel panel);
+void UIDrawTitle(const char* mainTitle, const char* subtitle, int titleFontSize, int subtitleFontSize);
+void UIDrawFooter(const char* helpText);
+void UIDrawOptionList(UIOption* options, int count, int selectedIndex, Rectangle area);
+
+#endif
+
+RUTA: /home/ansmoun/Vein/src/core/config.c
+LÍNEAS: 122
+CONTENIDO:
+#include "config.h"
+#include "raylib.h"
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#define CONFIG_FILE "vein_config.ini"
+
+static void SetDefaults(GameConfig *cfg) {
+    cfg->screenWidth = 800;
+    cfg->screenHeight = 600;
+    cfg->fullscreen = false;
+    cfg->vsync = true;
+    cfg->fpsCap = 85;
+    cfg->uiScale = 100;
+    cfg->keyAccelerate = KEY_W;
+    cfg->keyBrake = KEY_S;
+    cfg->keyLeft = KEY_A;
+    cfg->keyRight = KEY_D;
+    cfg->keyHandbrake = KEY_SPACE;
+    cfg->keyNitro = KEY_LEFT_SHIFT;
+}
+
+static char* FindIniValue(const char *iniText, const char *section, const char *key) {
+    if (iniText == NULL) return NULL;
+    char searchSection[128];
+    snprintf(searchSection, sizeof(searchSection), "[%s]", section);
+    const char *ptr = strstr(iniText, searchSection);
+    if (ptr == NULL) return NULL;
+    char searchKey[128];
+    snprintf(searchKey, sizeof(searchKey), "%s=", key);
+    ptr = strstr(ptr, searchKey);
+    if (ptr == NULL) return NULL;
+    ptr += strlen(searchKey);
+    static char value[256];
+    int i = 0;
+    while (*ptr && *ptr != '\n' && *ptr != '\r' && i < 255) value[i++] = *ptr++;
+    value[i] = '\0';
+    while (i > 0 && (value[i-1] == ' ' || value[i-1] == '\t')) value[--i] = '\0';
+    return value;
+}
+
+static int FindIniValueInt(const char *iniText, const char *section, const char *key, int defaultVal) {
+    char *val = FindIniValue(iniText, section, key);
+    if (val == NULL) return defaultVal;
+    return atoi(val);
+}
+
+static int StringToKey(const char *str) {
+    if (str == NULL) return KEY_SPACE;
+    if (strcmp(str, "SPACE") == 0) return KEY_SPACE;
+    if (strcmp(str, "ENTER") == 0) return KEY_ENTER;
+    if (strcmp(str, "LSHIFT") == 0) return KEY_LEFT_SHIFT;
+    if (strcmp(str, "RSHIFT") == 0) return KEY_RIGHT_SHIFT;
+    if (strcmp(str, "LCTRL") == 0) return KEY_LEFT_CONTROL;
+    if (strcmp(str, "RCTRL") == 0) return KEY_RIGHT_CONTROL;
+    if (strcmp(str, "LALT") == 0) return KEY_LEFT_ALT;
+    if (strcmp(str, "RALT") == 0) return KEY_RIGHT_ALT;
+    if (strcmp(str, "TAB") == 0) return KEY_TAB;
+    if (strlen(str) == 1) return (int)(unsigned char)str[0];
+    return KEY_SPACE;
+}
+
+static const char* KeyToString(int key) {
+    switch (key) {
+        case KEY_SPACE: return "SPACE";
+        case KEY_ENTER: return "ENTER";
+        case KEY_LEFT_SHIFT: return "LSHIFT";
+        case KEY_RIGHT_SHIFT: return "RSHIFT";
+        case KEY_LEFT_CONTROL: return "LCTRL";
+        case KEY_RIGHT_CONTROL: return "RCTRL";
+        case KEY_LEFT_ALT: return "LALT";
+        case KEY_RIGHT_ALT: return "RALT";
+        case KEY_TAB: return "TAB";
+    }
+    if (key >= 32 && key <= 126) {
+        static char letter[2] = {0};
+        letter[0] = (char)key;
+        return letter;
+    }
+    return "SPACE";
+}
+
+void LoadConfig(GameConfig *cfg) {
+    SetDefaults(cfg);
+    if (!FileExists(CONFIG_FILE)) { SaveConfig(cfg); return; }
+    char *iniText = LoadFileText(CONFIG_FILE);
+    if (iniText == NULL) { SaveConfig(cfg); return; }
+    cfg->screenWidth = FindIniValueInt(iniText, "Video", "resolution_width", cfg->screenWidth);
+    cfg->screenHeight = FindIniValueInt(iniText, "Video", "resolution_height", cfg->screenHeight);
+    cfg->fullscreen = FindIniValueInt(iniText, "Video", "fullscreen", 0) == 1;
+    cfg->vsync = FindIniValueInt(iniText, "Video", "vsync", 1) == 1;
+    cfg->fpsCap = FindIniValueInt(iniText, "Video", "fpscap", cfg->fpsCap);
+    cfg->uiScale = FindIniValueInt(iniText, "Video", "uiscale", 100);
+    char *val;
+    val = FindIniValue(iniText, "Controls", "accelerate"); if (val) cfg->keyAccelerate = StringToKey(val);
+    val = FindIniValue(iniText, "Controls", "brake"); if (val) cfg->keyBrake = StringToKey(val);
+    val = FindIniValue(iniText, "Controls", "left"); if (val) cfg->keyLeft = StringToKey(val);
+    val = FindIniValue(iniText, "Controls", "right"); if (val) cfg->keyRight = StringToKey(val);
+    val = FindIniValue(iniText, "Controls", "handbrake"); if (val) cfg->keyHandbrake = StringToKey(val);
+    val = FindIniValue(iniText, "Controls", "nitro"); if (val) cfg->keyNitro = StringToKey(val);
+    UnloadFileText(iniText);
+}
+
+void SaveConfig(const GameConfig *cfg) {
+    char buffer[1024];
+    snprintf(buffer, sizeof(buffer),
+        "[Video]\nresolution_width=%d\nresolution_height=%d\nfullscreen=%d\nvsync=%d\nfpscap=%d\nuiscale=%d\n\n[Controls]\naccelerate=%s\nbrake=%s\nleft=%s\nright=%s\nhandbrake=%s\nnitro=%s\n",
+        cfg->screenWidth, cfg->screenHeight, cfg->fullscreen ? 1 : 0, cfg->vsync ? 1 : 0, cfg->fpsCap, cfg->uiScale,
+        KeyToString(cfg->keyAccelerate), KeyToString(cfg->keyBrake), KeyToString(cfg->keyLeft),
+        KeyToString(cfg->keyRight), KeyToString(cfg->keyHandbrake), KeyToString(cfg->keyNitro));
+    SaveFileText(CONFIG_FILE, buffer);
+}
+
+void ApplyConfig(const GameConfig *cfg) {
+    SetWindowSize(cfg->screenWidth, cfg->screenHeight);
+    bool currentlyFullscreen = IsWindowState(FLAG_FULLSCREEN_MODE);
+    if (cfg->fullscreen != currentlyFullscreen) ToggleFullscreen();
+    if (cfg->vsync) SetWindowState(FLAG_VSYNC_HINT);
+    else ClearWindowState(FLAG_VSYNC_HINT);
+    SetTargetFPS(cfg->fpsCap);
+}
+
+RUTA: /home/ansmoun/Vein/src/core/main.c
+LÍNEAS: 96
+CONTENIDO:
+#include "raylib.h"
+#include "common.h"
+#include "car.h"
+#include "garage.h"
+#include "input.h"
+#include "options.h"
+#include "menu.h"
+#include "gameplay.h"
+#include "parts.h"
+#include "tuning.h"
+#include "ui_core.h"
+#include "tuning_menu.h"
+#include "config.h"
+#include "track.h"
+
+int main(void) {
+    // 1. Iniciar ventana con valores por defecto
+    SetConfigFlags(FLAG_VSYNC_HINT);
+    InitWindow(800, 600, "V.E.I.N. Speedcore");
+    SetExitKey(KEY_NULL);
+    SetTargetFPS(85);
+
+    // 2. Cargar configuración real (Raylib ya está inicializada)
+    GameConfig config;
+    LoadConfig(&config);
+    ApplyConfig(&config);
+    UI_SetScale(config.uiScale / 100.0f);
+
+    // 3. Inicializar input y aplicar mapeo
+    InitInputSystem();
+    SetActionKey(INPUT_ACCELERATE, config.keyAccelerate);
+    SetActionKey(INPUT_BRAKE,      config.keyBrake);
+    SetActionKey(INPUT_LEFT,       config.keyLeft);
+    SetActionKey(INPUT_RIGHT,      config.keyRight);
+    SetActionKey(INPUT_HANDBRAKE,  config.keyHandbrake);
+    SetActionKey(INPUT_NITRO,      config.keyNitro);
+
+    // 4. Inicializar sistemas
+    InitGarage();
+    InitPartsSystem();
+    InitTuningSystem();
+	InitTestTrack();
+    // 5. Estado inicial
+    GameState currentState = GAME_STATE_MENU;
+    bool devMode = false;
+
+    Car playerCar;
+    InitCarFromJSON(&playerCar, GetSelectedCarFile());
+
+    Camera3D camera = { 0 };
+    camera.position = (Vector3){ 0.0f, 4.0f, -8.0f };
+    camera.target = playerCar.position;
+    camera.up = (Vector3){ 0.0f, 1.0f, 0.0f };
+    camera.fovy = 60.0f;
+    camera.projection = CAMERA_PERSPECTIVE;
+
+    while (!WindowShouldClose()) {
+        UpdateSystemInputs(&devMode);
+        UpdateDeveloperShortcuts(&devMode, &playerCar);
+        float dt = GetFrameTime();
+
+        switch (currentState) {
+            case GAME_STATE_LOGO:     UpdateLogoState(&currentState, dt); break;
+            case GAME_STATE_MENU:     UpdateMenuState(&currentState, &playerCar); break;
+            case GAME_STATE_OPTIONS:  UpdateOptionsMenu(&currentState); break;
+            case GAME_STATE_GAMEPLAY: UpdateGameplayState(&playerCar, &camera, &currentState, dt); break;
+            case GAME_STATE_GARAGE:   UpdateGarageState(&currentState, &playerCar); break;
+            case GAME_STATE_DIALOGUE: UpdateDialogueState(&currentState); break;
+            case GAME_STATE_TUNING:   UpdateTuningMenu(&currentState, &playerCar); break;
+			case GAME_STATE_EXTRAS:     UpdateExtrasState(&currentState); break;
+case GAME_STATE_QUICK_RACE: UpdateQuickRaceState(&currentState); break;
+        }
+
+        BeginDrawing();
+            ClearBackground(BLACK);
+            switch (currentState) {
+                case GAME_STATE_LOGO:     DrawLogoState(); break;
+                case GAME_STATE_MENU:     DrawMenuState(); break;
+                case GAME_STATE_OPTIONS:  DrawOptionsMenu(); break;
+                case GAME_STATE_GAMEPLAY: DrawGameplayState(&camera, &playerCar, GetSelectedCarName(), devMode); break;
+                case GAME_STATE_GARAGE:   DrawGarageState(); break;
+                case GAME_STATE_DIALOGUE: DrawDialogueState(); break;
+                case GAME_STATE_TUNING:   DrawTuningMenu(&playerCar); break;
+				case GAME_STATE_EXTRAS:     DrawExtrasState(); break;
+				case GAME_STATE_QUICK_RACE: DrawQuickRaceState(); break;
+            }
+            DrawFPS(10, 10);
+        EndDrawing();
+    }
+
+    CloseTuningSystem();
+    ClosePartsSystem();
+    CloseGarage();
+    CloseWindow();
+    return 0;
+}
+
+RUTA: /home/ansmoun/Vein/src/gameplay/camera.c
+LÍNEAS: 68
+CONTENIDO:
+#include "camera.h"
+#include "raymath.h"
+#include <math.h>
+#include <stddef.h>
+
+void UpdateGameplayCamera(Camera3D *camera, const Car *playerCar, float dt) {
+    if (camera == NULL || playerCar == NULL) return;
+
+    float rad = playerCar->rotation * DEG2RAD;
+    float distance = 5.0f;   // Era 7.5
+	float height = 2.0f;     // Era 2.8
+
+    // 1. POSICIÓN OBJETIVO (Donde la cámara "quiere" estar)
+    Vector3 targetCamPos = {
+        playerCar->position.x - sinf(rad) * distance,
+        playerCar->position.y + height,
+        playerCar->position.z - cosf(rad) * distance
+    };
+
+    // 2. SPRING CAMERA (Inercia de persecución)
+    // A mayor velocidad, más "pereza" tiene la cámara para alcanzar al coche (Sensación de vértigo)
+    float speedFactor = fabsf(playerCar->speed) / playerCar->maxSpeed;
+    float lagFactor = Lerp(8.0f, 3.5f, speedFactor); 
+    
+    camera->position.x = Lerp(camera->position.x, targetCamPos.x, lagFactor * dt);
+    camera->position.y = Lerp(camera->position.y, targetCamPos.y, lagFactor * dt);
+    camera->position.z = Lerp(camera->position.z, targetCamPos.z, lagFactor * dt);
+
+    // 3. TARGET (Mirar ligeramente por delante del morro)
+    float lookAhead = 4.0f + speedFactor * 3.0f;
+    camera->target.x = playerCar->position.x + sinf(rad) * lookAhead;
+    camera->target.y = playerCar->position.y + 0.5f;
+    camera->target.z = playerCar->position.z + cosf(rad) * lookAhead;
+
+    // 4. CAMERA SHAKE (Solo a alta velocidad)
+if (speedFactor > 0.6f) {
+    float shakeAmount = (speedFactor - 0.6f) * 0.04f;
+    float time = (float)GetTime();
+    camera->position.x += sinf(time * 25.0f) * shakeAmount;
+    camera->position.y += cosf(time * 35.0f) * shakeAmount;
+}
+    // 5. ROLL DE CÁMARA EN CURVAS
+    float slipAbs = fabsf(playerCar->visualSlipAngle);
+    float rollAmount = 0.0f;
+    if (slipAbs > 10.0f) {
+        float sign = (playerCar->visualSlipAngle > 0) ? 1.0f : -1.0f;
+        rollAmount = sign * ((slipAbs - 10.0f) / 30.0f) * 8.0f;
+        rollAmount = Clamp(rollAmount, -8.0f, 8.0f);
+    }
+
+    Vector3 viewDir = { camera->target.x - camera->position.x, 0.0f, camera->target.z - camera->position.z };
+    float viewLen = sqrtf(viewDir.x * viewDir.x + viewDir.z * viewDir.z);
+    Vector3 camRight = {0};
+    if (viewLen > 0.001f) {
+        camRight.x = -viewDir.z / viewLen;
+        camRight.z = viewDir.x / viewLen;
+    }
+
+    camera->up.x = camRight.x * (rollAmount * 0.01f);
+    camera->up.y = 1.0f;
+    camera->up.z = camRight.z * (rollAmount * 0.01f);
+    
+    float upLen = sqrtf(camera->up.x*camera->up.x + camera->up.y*camera->up.y + camera->up.z*camera->up.z);
+    camera->up.x /= upLen; camera->up.y /= upLen; camera->up.z /= upLen;
+
+    // 6. FOV DINÁMICO (Efecto Túnel a alta velocidad)
+    camera->fovy = Lerp(60.0f, 75.0f, speedFactor);
+}
+
+RUTA: /home/ansmoun/Vein/src/gameplay/car.c
+LÍNEAS: 320
+CONTENIDO:
+#include "car.h"
+#include "cJSON.h"
+#include "raylib.h"
+#include "raymath.h"
+#include "input.h"
+#include "tuning.h"
+#include "parts.h"
+#include <math.h>
+#include <string.h>
+
+// ============================================================
+// UTILIDAD: Cargar datos de un JSON al struct Car
+// ============================================================
+static void ParseCarJSON(Car *car, cJSON *json) {
+    cJSON *item;
+    
+    if ((item = cJSON_GetObjectItem(json, "driveType"))) {
+        if (cJSON_IsString(item)) {
+            if (strcmp(item->valuestring, "FWD") == 0) car->driveType = DRIVE_FWD;
+            else if (strcmp(item->valuestring, "RWD") == 0) car->driveType = DRIVE_RWD;
+            else if (strcmp(item->valuestring, "AWD") == 0) car->driveType = DRIVE_AWD;
+        }
+    }
+    if ((item = cJSON_GetObjectItem(json, "id"))) { if (cJSON_IsString(item)) TextCopy(car->carId, item->valuestring); }
+    if ((item = cJSON_GetObjectItem(json, "weight"))) car->weight = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "maxSpeed"))) car->maxSpeed = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "acceleration"))) car->acceleration = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "braking"))) car->braking = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "friction"))) car->friction = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "turnSpeed"))) car->turnSpeed = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "tireScrub"))) car->tireScrub = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "weightTransferAcceleration"))) car->weightTransferAcceleration = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "weightTransferBraking"))) car->weightTransferBraking = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "bodyRollIntensity"))) car->bodyRollIntensity = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "suspensionStiffness"))) car->suspensionStiffness = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "maxRpm"))) car->maxRpm = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "gearMaxSpeeds"))) {
+        if (cJSON_IsArray(item)) {
+            int size = cJSON_GetArraySize(item);
+            for (int i = 0; i < size && i < 5; i++) {
+                cJSON *g = cJSON_GetArrayItem(item, i);
+                if (g && cJSON_IsNumber(g)) car->gearMaxSpeeds[i] = (float)g->valuedouble;
+            }
+        }
+    }
+    if ((item = cJSON_GetObjectItem(json, "gearMultipliers"))) {
+        if (cJSON_IsArray(item)) {
+            int size = cJSON_GetArraySize(item);
+            for (int i = 0; i < size && i < 5; i++) {
+                cJSON *g = cJSON_GetArrayItem(item, i);
+                if (g && cJSON_IsNumber(g)) car->gearMultipliers[i] = (float)g->valuedouble;
+            }
+        }
+    }
+    if ((item = cJSON_GetObjectItem(json, "steeringResponse"))) car->steeringResponse = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "yawMultiplier"))) car->yawMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "driftSensitivity"))) car->driftSensitivity = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "yawInertia"))) car->yawInertia = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "lateralGripMultiplier"))) car->lateralGripMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "handbrakeGripReduction"))) car->handbrakeGripReduction = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "handbrakeTorque"))) car->handbrakeTorque = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "slipThreshold"))) car->slipThreshold = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "dragLongitudinal"))) car->dragLongitudinal = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "frictionLateral"))) car->frictionLateral = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "gForceMultiplier"))) car->gForceMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "maxRoll"))) car->maxRoll = (float)item->valuedouble;
+
+    // Nuevos parámetros
+    if ((item = cJSON_GetObjectItem(json, "torqueLow"))) car->torqueLow = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "torqueMid"))) car->torqueMid = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "torqueHigh"))) car->torqueHigh = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "startResistance"))) car->startResistance = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "startResistanceSpeed"))) car->startResistanceSpeed = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "revLimiterForce"))) car->revLimiterForce = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "revLimiterMargin"))) car->revLimiterMargin = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "revLimiterPeriod"))) car->revLimiterPeriod = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "revLimiterCut"))) car->revLimiterCut = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "turnAngleMultiplier"))) car->turnAngleMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "turnAngleHighFactor"))) car->turnAngleHighFactor = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "groundEffectMultiplier"))) car->groundEffectMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "baseGripMultiplier"))) car->baseGripMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "engineBrakeInertia"))) car->engineBrakeInertia = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "shiftUpDelay"))) car->shiftUpDelay = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "shiftDownDelay"))) car->shiftDownDelay = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "rpmIdle"))) car->rpmIdle = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "rpmIdleAccel"))) car->rpmIdleAccel = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "pitchAccel"))) car->pitchAccel = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "pitchBrake"))) car->pitchBrake = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "pitchSpeed"))) car->pitchSpeed = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "rollSpeed"))) car->rollSpeed = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "driftRise"))) car->driftRise = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "driftFall"))) car->driftFall = (float)item->valuedouble;
+}
+
+// ============================================================
+// INICIALIZACIÓN DESDE JSON (con base + específico)
+// ============================================================
+void InitCarFromJSON(Car *car, const char *filename) {
+    memset(car, 0, sizeof(Car));
+    car->position = (Vector3){ 0.0f, 1.0f, 0.0f };
+    car->isGrounded = true;
+    car->driveType = DRIVE_RWD;
+    car->tuning = NULL;
+
+    // 1. Cargar valores base
+    char *baseText = LoadFileText("assets/data/cars/base_car.json");
+    if (baseText != NULL) {
+        cJSON *baseJson = cJSON_Parse(baseText);
+        if (baseJson != NULL) { ParseCarJSON(car, baseJson); cJSON_Delete(baseJson); }
+        UnloadFileText(baseText);
+    }
+
+    // 2. Sobrescribir con datos del coche específico
+    char *jsonText = LoadFileText(filename);
+    if (!jsonText) { TraceLog(LOG_WARNING, "InitCarFromJSON: No se pudo cargar %s", filename); return; }
+    cJSON *json = cJSON_Parse(jsonText);
+    if (!json) { TraceLog(LOG_WARNING, "InitCarFromJSON: JSON invalido en %s", filename); UnloadFileText(jsonText); return; }
+    ParseCarJSON(car, json);
+    cJSON_Delete(json);
+    UnloadFileText(jsonText);
+}
+
+// ============================================================
+// FÍSICAS DE CONDUCCIÓN (5 fases)
+// ============================================================
+void UpdateCarDriving(Car *car, float dt) {
+    if (!car || !car->isGrounded) return;
+
+    // ============================================================
+    // FASE 1: INPUTS
+    // ============================================================
+    float rawTurn = 0.0f;
+    if (IsActionDown(INPUT_LEFT))  rawTurn = 1.0f;
+    if (IsActionDown(INPUT_RIGHT)) rawTurn = -1.0f;
+    bool accel     = IsActionDown(INPUT_ACCELERATE);
+    bool brake     = IsActionDown(INPUT_BRAKE);
+    bool handbrake = IsActionDown(INPUT_HANDBRAKE);
+
+    float absSpeed    = fabsf(car->speed);
+    float speedFactor = Clamp(absSpeed / fmaxf(car->maxSpeed, 1.0f), 0.0f, 1.0f);
+
+    // Dirección suavizada
+    float steerSpeed = Lerp(car->steeringResponse, car->steeringResponse * 0.33f, speedFactor);
+    car->lastTurnInput = Lerp(car->lastTurnInput, rawTurn, steerSpeed * dt);
+    float turnInput = car->lastTurnInput;
+
+    // Transferencia de peso
+    float weightTransfer = 0.0f;
+    if (brake) weightTransfer = -car->weightTransferBraking * 0.08f;
+    if (accel) weightTransfer = car->weightTransferAcceleration * 0.05f;
+
+    // ============================================================
+    // FASE 2: MOTOR
+    // ============================================================
+    bool revCut = false;
+    if (car->rpm >= car->maxRpm - car->revLimiterMargin || car->revLimiterTimer > 0.0f) {
+        car->revLimiterTimer += dt;
+        if (car->revLimiterTimer > car->revLimiterPeriod) car->revLimiterTimer = 0.0f;
+        if (car->revLimiterTimer > car->revLimiterCut) revCut = true;
+    }
+
+    float engineForce = 0.0f;
+    if (accel) {
+        if (revCut) {
+            engineForce = -car->acceleration * car->revLimiterForce;
+        } else {
+            float rpmPercent  = (car->rpm > 0.1f) ? (car->rpm / car->maxRpm) : 0.0f;
+            float torqueCurve = car->torqueMid;
+            if (rpmPercent < 0.25f)
+                torqueCurve = car->torqueLow + (rpmPercent / 0.25f) * (car->torqueMid - car->torqueLow);
+            else if (rpmPercent > 0.75f)
+                torqueCurve = car->torqueMid - ((rpmPercent - 0.75f) / 0.25f) * (car->torqueMid - car->torqueHigh);
+
+            float gearMult = car->gearMultipliers[car->currentGear];
+
+            float startRes = 1.0f;
+            if (absSpeed < car->startResistanceSpeed)
+                startRes = car->startResistance + (absSpeed / car->startResistanceSpeed) * (1.0f - car->startResistance);
+
+            float tractionBoost = (weightTransfer > 0.0f) ? 1.15f : 0.95f;
+            engineForce = car->acceleration * torqueCurve * gearMult * startRes * tractionBoost;
+
+            // Nitro
+            if (car->tuning && car->tuning->nitroActive && car->tuning->nitroSystemId > 0) {
+                const Part* n = GetPartById(car->tuning->nitroSystemId);
+                if (n && n->nitroBoost > 1.0f) engineForce *= n->nitroBoost;
+            }
+        }
+    }
+
+    if (brake) {
+        float brakeEff = (weightTransfer < 0.0f) ? 1.25f : 1.0f;
+        if (car->speed > 0.5f) engineForce = -car->braking * brakeEff;
+        else if (car->speed > -8.0f) engineForce = -car->acceleration * 0.6f;
+    }
+
+    // ============================================================
+    // FASE 3: FÍSICAS
+    // ============================================================
+    float rad = car->rotation * DEG2RAD;
+    float fwdX = sinf(rad), fwdZ = cosf(rad);
+    float rightX = cosf(rad), rightZ = -sinf(rad);
+
+    float vFwd = car->velocityX * fwdX + car->velocityZ * fwdZ;
+    float vLat = car->velocityX * rightX + car->velocityZ * rightZ;
+
+    vFwd += engineForce * dt;
+
+    float slipAngle   = atan2f(vLat, fabsf(vFwd) + 0.1f);
+    float groundEffect = 1.0f + speedFactor * car->groundEffectMultiplier;
+    float lateralGrip  = car->friction * car->lateralGripMultiplier * groundEffect;
+
+    // Opción A: SIN DERRAPE NATURAL - Solo derrapa con freno de mano
+    if (handbrake) {
+        lateralGrip *= car->handbrakeGripReduction;
+        car->angularVelocity += turnInput * car->handbrakeTorque * dt;
+    } else {
+        lateralGrip *= car->baseGripMultiplier;
+    }
+
+    float lateralForce = -sinf(slipAngle) * lateralGrip;
+    vLat += lateralForce * dt;
+
+    // Drag y fricción
+    vFwd *= (1.0f - car->dragLongitudinal * dt);
+    vLat *= (1.0f - car->frictionLateral * 0.15f * dt);
+
+    // Freno motor + inercia residual
+    if (!accel && !brake) {
+        vFwd *= (1.0f - car->friction * 0.02f * dt);
+        if (absSpeed > 5.0f) {
+            float residual = car->acceleration * car->engineBrakeInertia * dt;
+            vFwd += (car->speed > 0) ? residual : -residual;
+        }
+    }
+
+    // ============================================================
+    // FASE 4: ROTACIÓN (con límite por coche)
+    // ============================================================
+    float maxTurnLow  = car->turnSpeed * car->turnAngleMultiplier;
+    float maxTurnHigh = maxTurnLow * car->turnAngleHighFactor;
+    float maxTurnAngle = Lerp(maxTurnLow, maxTurnHigh, speedFactor) * DEG2RAD;
+
+    float turnPower = turnInput * car->turnSpeed * (1.5f - speedFactor * 1.2f);
+    if (absSpeed < 5.0f) turnPower *= absSpeed / 5.0f;
+
+    float targetAngVel = turnPower * car->yawMultiplier;
+    float maxAngVel = maxTurnAngle / dt;
+    if (fabsf(targetAngVel) > maxAngVel)
+        targetAngVel = (targetAngVel > 0 ? 1.0f : -1.0f) * maxAngVel;
+
+    car->angularVelocity = Lerp(car->angularVelocity, targetAngVel, car->yawInertia * dt);
+    car->rotation += car->angularVelocity * dt;
+
+    // Recomponer velocidades
+    car->velocityX = fwdX * vFwd + rightX * vLat;
+    car->velocityZ = fwdZ * vFwd + rightZ * vLat;
+    car->speed = sqrtf(car->velocityX * car->velocityX + car->velocityZ * car->velocityZ);
+    if (vFwd < 0.0f) car->speed = -car->speed;
+
+    // Slip visual + derrape
+    car->visualSlipAngle = Lerp(car->visualSlipAngle, slipAngle * RAD2DEG, 12.0f * dt);
+    if (fabsf(car->visualSlipAngle) > 15.0f && absSpeed > 10.0f)
+        car->driftMomentum = fminf(car->driftMomentum + dt * car->driftRise, 1.0f);
+    else
+        car->driftMomentum = fmaxf(car->driftMomentum - dt * car->driftFall, 0.0f);
+
+    car->position.x += car->velocityX * dt;
+    car->position.z += car->velocityZ * dt;
+
+    // ============================================================
+    // FASE 5: VISUAL (Pitch, Roll, RPM, Cambios)
+    // ============================================================
+    float targetPitch = 0.0f;
+    if (accel) targetPitch = -car->pitchAccel * speedFactor;
+    if (brake && car->speed > 0.5f) targetPitch = car->pitchBrake * speedFactor;
+
+    float turnGForce = turnInput * speedFactor * car->bodyRollIntensity * 0.5f;
+    float lateralG = (vLat / car->gForceMultiplier);
+    float targetRoll = (-lateralG - turnGForce) * car->bodyRollIntensity;
+    targetRoll = Clamp(targetRoll, -car->maxRoll, car->maxRoll);
+
+    car->pitch += (targetPitch - car->pitch) * car->pitchSpeed * dt;
+    car->roll  += (targetRoll - car->roll) * car->rollSpeed * dt;
+
+    // RPM
+    if (car->currentGear >= 0 && car->currentGear < 5) {
+        float maxGearSpeed = car->gearMaxSpeeds[car->currentGear];
+        if (maxGearSpeed > 0.1f) {
+            car->rpm = (absSpeed / maxGearSpeed) * car->maxRpm;
+            if (absSpeed < 0.5f && !accel) car->rpm = car->rpmIdle;
+            else if (absSpeed < 1.0f && accel) car->rpm = fmaxf(car->rpm, car->rpmIdleAccel);
+            if (revCut) car->rpm = car->maxRpm - 550.0f;
+            car->rpm = Clamp(car->rpm, 0.0f, car->maxRpm);
+        }
+    }
+
+    // Cambios de marcha
+    car->shiftTimer -= dt;
+    if (car->shiftTimer <= 0.0f) {
+        float rpmPercent = car->rpm / car->maxRpm;
+        float speedKmh = absSpeed * 3.6f;
+        if (car->currentGear < 4 && rpmPercent > 0.90f && speedKmh > car->gearMaxSpeeds[car->currentGear] * 0.7f) {
+            car->currentGear++;
+            car->shiftTimer = car->shiftUpDelay;
+        } else if (car->currentGear > 0 && rpmPercent < 0.35f && absSpeed > 1.0f) {
+            car->currentGear--;
+            car->shiftTimer = car->shiftDownDelay;
+        }
+    }
+
+    // Límite de velocidad máxima
+    if (absSpeed > car->maxSpeed) {
+        float scale = car->maxSpeed / absSpeed;
+        car->velocityX *= scale;
+        car->velocityZ *= scale;
+        car->speed = (car->speed > 0) ? car->maxSpeed : -car->maxSpeed;
+    }
+    if (car->speed < -8.0f) car->speed = -8.0f;
+}
+
+RUTA: /home/ansmoun/Vein/src/gameplay/gameplay.c
+LÍNEAS: 166
+CONTENIDO:
+#include "gameplay.h"
+#include "raylib.h"
+#include "rlgl.h"
+#include "physics.h"
+#include "input.h"
+#include "hud.h"
+#include "track.h"
+#include "tuning.h"
+#include "ui_core.h"   // <-- AÑADE ESTA LÍNEA
+#include <math.h>
+#include <string.h>
+
+void UpdateGameplayState(Car *playerCar, Camera3D *camera, GameState *state, float dt) {
+    // === NITRO: Actualizar estado antes de las físicas ===
+    if (playerCar->tuning != NULL) {
+        if (IsGameplayNitroDown()) {
+            UseNitro(playerCar->tuning, dt);
+        } else {
+            playerCar->tuning->nitroActive = false;
+        }
+    }
+
+    UpdateCarDriving(playerCar, dt);
+    UpdateUniversalPhysics(playerCar, dt);
+    UpdateGameplayCamera(camera, playerCar, dt);
+
+    // === DESGASTE: Actualizar después de las físicas ===
+    if (playerCar->tuning != NULL) {
+        UpdateTuningWear(playerCar->tuning, playerCar, dt);
+    }
+
+    if (IsGameplayExitPressed()) *state = GAME_STATE_MENU;
+}
+
+static void DrawDebugCar(const Car *playerCar) {
+    rlPushMatrix();
+        rlTranslatef(playerCar->position.x, playerCar->position.y, playerCar->position.z);
+        rlRotatef(playerCar->rotation, 0.0f, 1.0f, 0.0f);
+        rlRotatef(playerCar->roll, 0.0f, 0.0f, 1.0f);
+        rlRotatef(playerCar->pitch, 1.0f, 0.0f, 0.0f);
+
+        DrawCube((Vector3){0, 0.35f, 0}, 1.6f, 0.4f, 3.2f, RED);
+        DrawCubeWires((Vector3){0, 0.35f, 0}, 1.6f, 0.4f, 3.2f, MAROON);
+        DrawCube((Vector3){0, 0.7f, -0.5f}, 1.3f, 0.3f, 1.4f, DARKBLUE);
+        DrawCubeWires((Vector3){0, 0.7f, -0.5f}, 1.3f, 0.3f, 1.4f, BLUE);
+        DrawCube((Vector3){0, 0.2f, -1.7f}, 0.4f, 0.15f, 0.3f, ORANGE);
+        DrawCube((Vector3){0, 0.65f, 1.4f}, 1.8f, 0.1f, 0.3f, DARKGRAY);
+
+        float wheelRadius = 0.25f, wheelWidth = 0.2f, wheelY = 0.22f, wheelX = 0.9f;
+        float wf = -1.0f, wr = 1.0f;
+        DrawCylinder((Vector3){-wheelX, wheelY, wf}, wheelRadius, wheelRadius, wheelWidth, 8, DARKGRAY);
+        DrawCylinder((Vector3){ wheelX, wheelY, wf}, wheelRadius, wheelRadius, wheelWidth, 8, DARKGRAY);
+        DrawCylinder((Vector3){-wheelX, wheelY, wr}, wheelRadius, wheelRadius, wheelWidth, 8, DARKGRAY);
+        DrawCylinder((Vector3){ wheelX, wheelY, wr}, wheelRadius, wheelRadius, wheelWidth, 8, DARKGRAY);
+
+        DrawSphere((Vector3){-0.5f, 0.3f, -1.55f}, 0.1f, YELLOW);
+        DrawSphere((Vector3){ 0.5f, 0.3f, -1.55f}, 0.1f, YELLOW);
+        DrawSphere((Vector3){-0.5f, 0.3f, 1.55f}, 0.1f, RED);
+        DrawSphere((Vector3){ 0.5f, 0.3f, 1.55f}, 0.1f, RED);
+    rlPopMatrix();
+
+    float absSlip = fabsf(playerCar->visualSlipAngle);
+    if (absSlip > 3.0f) {
+        float gripModifier = 0.4f;
+        if (playerCar->driveType == DRIVE_AWD) gripModifier = 0.70f;
+        if (playerCar->driveType == DRIVE_FWD) gripModifier = 0.20f;
+
+        float moveAngle = (playerCar->rotation * DEG2RAD) +
+                          (playerCar->visualSlipAngle * DEG2RAD * (1.0f - gripModifier));
+
+        Vector3 moveDir = { sinf(moveAngle), 0.35f, cosf(moveAngle) };
+        float slipLen = 2.0f + absSlip * 0.1f;
+        Vector3 startPos = { playerCar->position.x, playerCar->position.y + 0.35f, playerCar->position.z };
+        Vector3 endPos = { startPos.x + moveDir.x * slipLen, startPos.y, startPos.z + moveDir.z * slipLen };
+
+        Color slipColor = YELLOW;
+        if (absSlip > 15.0f) slipColor = ORANGE;
+        if (absSlip > 30.0f) slipColor = RED;
+
+        DrawLine3D(startPos, endPos, slipColor);
+        DrawSphere(endPos, 0.15f, slipColor);
+    }
+
+    float noseAngle = playerCar->rotation * DEG2RAD;
+    Vector3 noseDir = { sinf(noseAngle), 0.35f, cosf(noseAngle) };
+    Vector3 noseStart = { playerCar->position.x, playerCar->position.y + 0.35f, playerCar->position.z };
+    Vector3 noseEnd = { noseStart.x + noseDir.x * 2.5f, noseStart.y, noseStart.z + noseDir.z * 2.5f };
+    DrawLine3D(noseStart, noseEnd, WHITE);
+}
+
+void DrawGameplayState(const Camera3D *camera, const Car *playerCar, const char *carName, bool devMode) {
+    BeginMode3D(*camera);
+        DrawTestTrack();
+        DrawDebugCar(playerCar);
+    EndMode3D();
+
+    DrawText(TextFormat("Auto: %s", carName), 20, 50, 18, WHITE);
+    DrawText(TextFormat("Vel: %.1f km/h", playerCar->speed * 3.6f), 20, 80, 18, GREEN);
+    DrawText("[ESC] Volver al Menu", 20, 110, 14, GRAY);
+
+    DrawCarHUD(playerCar);
+
+    if (devMode) {
+        int panelWidth = 300, panelHeight = 380;
+        int posX = GetScreenWidth() - panelWidth - 10, posY = 10;
+        int font = 12, lineH = 22, y = posY + 15;
+
+        DrawRectangle(posX, posY, panelWidth, panelHeight, Fade(BLACK, 0.80f));
+        DrawRectangleLines(posX, posY, panelWidth, panelHeight, LIME);
+        DrawText("=== TELEMETRIA DEV (F3) ===", posX + 10, y, font, LIME);
+        y += lineH + 4;
+
+        DrawText(TextFormat("Pos: %.1f, %.1f, %.1f", playerCar->position.x, playerCar->position.y, playerCar->position.z), posX + 10, y, font, RAYWHITE);
+        y += lineH;
+        DrawText(TextFormat("Angulo: %.1f | Roll: %.1f | Pitch: %.1f", playerCar->rotation, playerCar->roll, playerCar->pitch), posX + 10, y, font, RAYWHITE);
+        y += lineH + 4;
+
+        DrawLine(posX + 10, y, posX + panelWidth - 10, y, DARKGRAY);
+        y += 6;
+
+        const char *driveStr = (playerCar->driveType == DRIVE_FWD) ? "FWD" : (playerCar->driveType == DRIVE_RWD) ? "RWD" : "AWD";
+        Color driveColor = (playerCar->driveType == DRIVE_RWD) ? ORANGE : (playerCar->driveType == DRIVE_FWD) ? SKYBLUE : GREEN;
+        DrawText(TextFormat("Drive: %s | Peso: %.0f kg", driveStr, playerCar->weight), posX + 10, y, font, driveColor);
+        y += lineH;
+        DrawText(TextFormat("Speed: %.1f u/s (%.0f km/h)", playerCar->speed, fabsf(playerCar->speed) * 3.6f), posX + 10, y, font, RAYWHITE);
+        y += lineH;
+
+        float absSlip = fabsf(playerCar->visualSlipAngle);
+        Color slipColor = RAYWHITE;
+        if (absSlip > 5.0f) slipColor = YELLOW;
+        if (absSlip > 15.0f) slipColor = ORANGE;
+        if (absSlip > 30.0f) slipColor = RED;
+        DrawText(TextFormat("Slip: %+.1f deg", playerCar->visualSlipAngle), posX + 10, y, font, slipColor);
+        y += lineH;
+        DrawText(TextFormat("AngVel: %+.2f | DriftMom: %.2f", playerCar->angularVelocity, playerCar->driftMomentum), posX + 10, y, font, RAYWHITE);
+        y += lineH;
+        DrawText(TextFormat("RPM: %.0f / %.0f (Gear %d)", playerCar->rpm, playerCar->maxRpm, playerCar->currentGear + 1), posX + 10, y, font, LIME);
+        y += lineH;
+        DrawText(TextFormat("ShiftTimer: %.2fs | RevCut: %s", playerCar->shiftTimer, (playerCar->revLimiterTimer > 0.0f) ? "SI" : "NO"), posX + 10, y, font, (playerCar->revLimiterTimer > 0.0f) ? RED : RAYWHITE);
+        y += lineH + 4;
+
+        // Info de Nitro en dev mode
+        if (playerCar->tuning != NULL && playerCar->tuning->nitroSystemId > 0) {
+            DrawLine(posX + 10, y, posX + panelWidth - 10, y, DARKGRAY);
+            y += 6;
+            Color nitroColor = playerCar->tuning->nitroActive ? RED : LIME;
+            DrawText(TextFormat("NITRO: %.0f%% [%s]", playerCar->tuning->nitroRemaining, playerCar->tuning->nitroActive ? "ACTIVO" : "OK"), posX + 10, y, font, nitroColor);
+            y += lineH;
+        }
+
+        DrawLine(posX + 10, y, posX + panelWidth - 10, y, DARKGRAY);
+        y += 6;
+
+        char inputStr[128] = "Inputs: ";
+        if (IsActionDown(INPUT_ACCELERATE)) strcat(inputStr, "ACC ");
+        if (IsActionDown(INPUT_BRAKE)) strcat(inputStr, "BRK ");
+        if (IsActionDown(INPUT_HANDBRAKE)) strcat(inputStr, "H-BRAKE ");
+        if (IsActionDown(INPUT_NITRO)) strcat(inputStr, "N2O ");
+        if (IsActionDown(INPUT_LEFT)) strcat(inputStr, "L ");
+        if (IsActionDown(INPUT_RIGHT)) strcat(inputStr, "R ");
+        DrawText(inputStr, posX + 10, y, font, SKYBLUE);
+        y += lineH;
+
+        DrawText(TextFormat("FPS: %d", GetFPS()), posX + 10, y, font, LIME);
+    }
+}
+
+RUTA: /home/ansmoun/Vein/src/gameplay/physics.c
+LÍNEAS: 55
+CONTENIDO:
+#include "physics.h"
+#include "car.h"
+#include <stddef.h>
+#include <math.h>
+
+void UpdateUniversalPhysics(struct Car *car, float dt) {
+    if (car == NULL) return;
+
+    // 1. GRAVEDAD MODIFICADA POR EL PESO (Sensación Inercial Arcade)
+    if (!car->isGrounded) {
+        // Establecemos un chasis base promedio de 1200kg como modificador neutral (1.0)
+        float weightModifier = car->weight / 1200.0f;
+        
+        // Acotamos los límites para evitar que un camión caiga como un meteorito 
+        // o un coche ultra-ligero flote como un globo.
+        if (weightModifier < 0.75f) weightModifier = 0.75f;
+        if (weightModifier > 1.35f) weightModifier = 1.35f;
+
+        // Aceleramos la caída libre aplicando el peso idealizado
+        car->velocityY -= (GRAVITY_CONSTANT * weightModifier) * dt;
+    }
+
+    // 2. INTEGRACIÓN EN EL EJE VERTICAL
+    car->position.y += car->velocityY * dt;
+
+    // 3. TERCERA LEY DE NEWTON: COLISIÓN DE SUELO CON REBOTE ELÁSTICO
+    if (car->position.y <= 0.0f) {
+        car->position.y = 0.0f; // Reubicamos en la superficie
+
+        // Solo rebotamos si la velocidad de caída es considerable (fuerza umbral)
+        // Evitamos rebotes microscópicos infinitos que hagan temblar el coche en ralentí.
+        if (car->velocityY < -1.5f) {
+            
+            // COEFICIENTE DE RESTITUCIÓN (Elasticidad de la suspensión)
+            // Calculamos cuánta fuerza se devuelve en sentido opuesto.
+            // A mayor suspensionStiffness, la reacción es más dura y el rebote más vivo.
+            float restitution = 0.15f * (car->suspensionStiffness / 10.0f);
+            
+            // Limitamos la restitución máxima al 40% de la energía original 
+            // para que se estabilice rápido tras un par de botes cortos y no salte eternamente.
+            if (restitution > 0.40f) restitution = 0.40f;
+
+            // ¡ACCIÓN Y REACCIÓN! Invertimos el signo de la velocidad de caída y la mitigamos.
+            car->velocityY = -car->velocityY * restitution;
+            
+            // Crucial: Como la velocidad ahora apunta hacia ARRIBA, el coche NO está en el suelo.
+            car->isGrounded = false; 
+        } 
+        else {
+            // El coche ha disipado toda la energía vertical, se queda firmemente adherido
+            car->velocityY = 0.0f;
+            car->isGrounded = true;
+        }
+    }
+}
+
+RUTA: /home/ansmoun/Vein/src/gameplay/track.c
+LÍNEAS: 80
+CONTENIDO:
+#include "track.h"
+
+typedef struct {
+    Vector3 position;
+    Vector3 size;
+    Color color;
+} TrackElement;
+
+// ¡CORRECCIÓN 1! Ahora son exactamente 18 elementos, no 40.
+#define TRACK_ELEMENT_COUNT 18
+static TrackElement testTrack[TRACK_ELEMENT_COUNT];
+
+// ¡CORRECCIÓN 2! Renombrada a DrawDarkAsphaltGrid para que coincida con la llamada
+// y con líneas blancas sutiles para contrastar contra el suelo DARKGRAY.
+static void DrawDarkAsphaltGrid(void) {
+    for (float x = -50; x <= 50; x += 10) {
+        DrawLine3D((Vector3){x, 0.02f, -50}, (Vector3){x, 0.02f, 150}, Fade(WHITE, 0.15f));
+    }
+    for (float z = -50; z <= 150; z += 10) {
+        DrawLine3D((Vector3){-50, 0.02f, z}, (Vector3){80, 0.02f, z}, Fade(WHITE, 0.15f));
+    }
+}
+
+void InitTestTrack(void) {
+    int i = 0;
+    
+    // === RECTA PRINCIPAL (Z: -30 a 30) ===
+    testTrack[i++] = (TrackElement){ { -8, 1, 0 }, {1, 2, 60}, GRAY };
+    testTrack[i++] = (TrackElement){ {  8, 1, 0 }, {1, 2, 60}, GRAY };
+    
+    // === HORQUILLA CERRADA - ZONA DE DRIFT (Norte, Z=30) ===
+    testTrack[i++] = (TrackElement){ {  0, 1, 30 }, {16, 2, 1}, RED };
+    testTrack[i++] = (TrackElement){ { 10, 1, 38 }, {1, 2, 16}, RED };
+    testTrack[i++] = (TrackElement){ { 20, 1, 46 }, {20, 2, 1}, RED };
+    testTrack[i++] = (TrackElement){ { 30, 1, 38 }, {1, 2, 16}, RED };
+    testTrack[i++] = (TrackElement){ { 30, 1, 20 }, {1, 2, 20}, GRAY };
+    
+    // === RECTA ESTE (Z: 20 a -30) ===
+    testTrack[i++] = (TrackElement){ { 22, 1, -5 }, {1, 2, 50}, GRAY };
+    
+    // === CURVA AMPLIA (Sur, Z=-30) ===
+    testTrack[i++] = (TrackElement){ { 22, 1, -30 }, {16, 2, 1}, DARKGREEN };
+    testTrack[i++] = (TrackElement){ { 12, 1, -38 }, {1, 2, 16}, DARKGREEN };
+    testTrack[i++] = (TrackElement){ {  0, 1, -38 }, {24, 2, 1}, DARKGREEN };
+    
+    // === CIERRE OESTE ===
+    testTrack[i++] = (TrackElement){ { -8, 1, -30 }, {1, 2, 16}, GRAY };
+    
+    // === CONOS EN ZONA DE DRIFT ===
+    testTrack[i++] = (TrackElement){ {  5, 0.5f, 33 }, {0.5f, 1, 0.5f}, YELLOW };
+    testTrack[i++] = (TrackElement){ { 15, 0.5f, 40 }, {0.5f, 1, 0.5f}, YELLOW };
+    testTrack[i++] = (TrackElement){ { 25, 0.5f, 40 }, {0.5f, 1, 0.5f}, YELLOW };
+    
+    // === POSTES KILOMÉTRICOS ===
+    testTrack[i++] = (TrackElement){ { -10, 3, -15 }, {0.5f, 6, 0.5f}, ORANGE };
+    testTrack[i++] = (TrackElement){ { -10, 3,   0 }, {0.5f, 6, 0.5f}, ORANGE };
+    testTrack[i++] = (TrackElement){ { -10, 3,  15 }, {0.5f, 6, 0.5f}, ORANGE };
+}
+
+void DrawTestTrack(void) {
+    // 1. SUELO SÓLIDO DE ASFALTO (Un cubo inmenso que elimina el vacío negro)
+    // Lo bajamos a Y = -0.5 para que la superficie quede justo en Y = 0
+    DrawCube((Vector3){ 20.0f, -0.5f, 50.0f }, 200.0f, 1.0f, 300.0f, (Color){35, 35, 35, 255});
+
+    // 2. Rejilla técnica para flujo óptico (Sobre el asfalto)
+    DrawDarkAsphaltGrid();
+
+    // 3. Muros y elementos (Colores más saturados para contrastar contra el suelo)
+    for (int i = 0; i < TRACK_ELEMENT_COUNT; i++) {
+        Color c = testTrack[i].color;
+        
+        // Aclaramos los colores base para que resalten en la pantalla
+        if (c.r == 128 && c.g == 128 && c.b == 128) c = LIGHTGRAY; // GRAY -> LIGHTGRAY
+        if (c.r == 128 && c.g == 0 && c.b == 0) c = RED;           // MAROON -> RED
+        if (c.r == 0 && c.g == 100 && c.b == 0) c = GREEN;         // DARKGREEN -> GREEN
+
+        DrawCube(testTrack[i].position, testTrack[i].size.x, testTrack[i].size.y, testTrack[i].size.z, c);
+        DrawCubeWires(testTrack[i].position, testTrack[i].size.x, testTrack[i].size.y, testTrack[i].size.z, BLACK);
+    }
+}
+
+RUTA: /home/ansmoun/Vein/src/systems/garage.c
+LÍNEAS: 457
+CONTENIDO:
+#include "garage.h"
+#include "raylib.h"
+#include "cJSON.h"
+#include "input.h"
+#include "tuning.h"
+#include "parts.h"
+#include "ui_core.h"
+#include <math.h>
+#include <string.h>
+#include <stdio.h>
+
+#define MAX_GARAGE_CARS 16
+#define MAX_CAR_INFO 32
+
+typedef struct {
+    char filePath[256];
+    char carName[64];
+    char carId[64];
+    Texture2D preview;
+    bool hasPreview;
+    float cachedMaxSpeed;
+    float cachedAcceleration;
+    float cachedBraking;
+    float cachedTurnSpeed;
+    float cachedWeight;
+    int   cachedDriveType;
+    bool  statsCached;
+} GarageCar;
+
+static GarageCar garageCars[MAX_GARAGE_CARS];
+static int carCount = 0;
+static int selectedCarIndex = 0;
+static CarTuning playerTuning;
+static CarInfo carInfoDB[MAX_CAR_INFO];
+static int carInfoCount = 0;
+static float scrollOffset = 0.0f;
+static bool showingStock = true;
+static bool showHistory = false;  // false = stats, true = historia
+static int menuSelection = 0;
+static int menuOptionCount = 4;
+
+// ============================================================
+// CARGA DE INFORMACIÓN DE COCHES
+// ============================================================
+static void LoadCarInfoDB(void) {
+    carInfoCount = 0;
+    memset(carInfoDB, 0, sizeof(carInfoDB));
+    char *jsonText = LoadFileText("assets/data/cars_info.json");
+    if (jsonText == NULL) return;
+    cJSON *json = cJSON_Parse(jsonText);
+    if (json == NULL) { UnloadFileText(jsonText); return; }
+    cJSON *carsArray = cJSON_GetObjectItem(json, "cars");
+    if (carsArray != NULL && cJSON_IsArray(carsArray)) {
+        int count = cJSON_GetArraySize(carsArray);
+        for (int i = 0; i < count && carInfoCount < MAX_CAR_INFO; i++) {
+            cJSON *carJson = cJSON_GetArrayItem(carsArray, i);
+            if (carJson == NULL) continue;
+            cJSON *item;
+            if ((item = cJSON_GetObjectItem(carJson, "id"))) TextCopy(carInfoDB[carInfoCount].id, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "displayName"))) TextCopy(carInfoDB[carInfoCount].displayName, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "year"))) carInfoDB[carInfoCount].year = item->valueint;
+            if ((item = cJSON_GetObjectItem(carJson, "horsepower"))) carInfoDB[carInfoCount].horsepower = item->valueint;
+            if ((item = cJSON_GetObjectItem(carJson, "description"))) TextCopy(carInfoDB[carInfoCount].description, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "quote"))) TextCopy(carInfoDB[carInfoCount].quote, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "championships"))) TextCopy(carInfoDB[carInfoCount].championships, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "engine"))) TextCopy(carInfoDB[carInfoCount].engine, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "transmission"))) TextCopy(carInfoDB[carInfoCount].transmission, item->valuestring);
+            if ((item = cJSON_GetObjectItem(carJson, "weightDist"))) TextCopy(carInfoDB[carInfoCount].weightDist, item->valuestring);
+            carInfoCount++;
+        }
+    }
+    cJSON_Delete(json);
+    UnloadFileText(jsonText);
+}
+
+const CarInfo* GetCarInfo(const char* carId) {
+    for (int i = 0; i < carInfoCount; i++) if (strcmp(carInfoDB[i].id, carId) == 0) return &carInfoDB[i];
+    return NULL;
+}
+
+// ============================================================
+// INICIALIZACIÓN Y LIMPIEZA
+// ============================================================
+void InitGarage(void) {
+    carCount = 0; selectedCarIndex = 0;
+    scrollOffset = 0.0f; showingStock = true; showHistory = false;
+    InitCarTuning(&playerTuning);
+    LoadCarInfoDB();
+    if (DirectoryExists("assets/data/cars")) {
+        FilePathList files = LoadDirectoryFiles("assets/data/cars");
+        for (unsigned int i = 0; i < files.count; i++) {
+            if (!IsFileExtension(files.paths[i], ".json")) continue;
+            if (strcmp(GetFileName(files.paths[i]), "base_car.json") == 0) continue;
+            if (carCount >= MAX_GARAGE_CARS) break;
+            int idx = carCount;
+            memset(&garageCars[idx], 0, sizeof(GarageCar));
+            if (files.paths[i] == NULL || files.paths[i][0] == '\0') continue;
+            TextCopy(garageCars[idx].filePath, files.paths[i]);
+            char *fileText = LoadFileText(files.paths[i]);
+            if (fileText != NULL) {
+                cJSON *json = cJSON_Parse(fileText);
+                if (json != NULL) {
+                    cJSON *idItem = cJSON_GetObjectItem(json, "id");
+                    if (idItem != NULL && cJSON_IsString(idItem)) TextCopy(garageCars[idx].carId, idItem->valuestring);
+                    cJSON *nameItem = cJSON_GetObjectItemCaseSensitive(json, "displayName");
+                    if (nameItem != NULL && cJSON_IsString(nameItem)) TextCopy(garageCars[idx].carName, nameItem->valuestring);
+                    else TextCopy(garageCars[idx].carName, GetFileNameWithoutExt(files.paths[i]));
+                    cJSON_Delete(json);
+                }
+                UnloadFileText(fileText);
+            }
+            Car tempCar; InitCarFromJSON(&tempCar, files.paths[i]);
+            garageCars[idx].cachedMaxSpeed = tempCar.maxSpeed;
+            garageCars[idx].cachedAcceleration = tempCar.acceleration;
+            garageCars[idx].cachedBraking = tempCar.braking;
+            garageCars[idx].cachedTurnSpeed = tempCar.turnSpeed;
+            garageCars[idx].cachedWeight = tempCar.weight;
+            garageCars[idx].cachedDriveType = (int)tempCar.driveType;
+            garageCars[idx].statsCached = true;
+            const char* baseName = GetFileNameWithoutExt(files.paths[i]);
+            char imgPath[512];
+            snprintf(imgPath, sizeof(imgPath), "assets/data/cars/%s.png", baseName);
+            if (FileExists(imgPath)) { garageCars[idx].preview = LoadTexture(imgPath); garageCars[idx].hasPreview = true; }
+            else { snprintf(imgPath, sizeof(imgPath), "assets/data/cars/%s.jpg", baseName); if (FileExists(imgPath)) { garageCars[idx].preview = LoadTexture(imgPath); garageCars[idx].hasPreview = true; } }
+            carCount++;
+        }
+        UnloadDirectoryFiles(files);
+    }
+    if (carCount == 0) { TextCopy(garageCars[0].filePath, "assets/data/cars/integra.json"); TextCopy(garageCars[0].carName, "Vehiculo Base"); carCount = 1; }
+}
+
+void CloseGarage(void) { for (int i = 0; i < carCount; i++) if (garageCars[i].hasPreview) UnloadTexture(garageCars[i].preview); }
+
+const char* GetSelectedCarFile(void) { return garageCars[selectedCarIndex].filePath; }
+const char* GetSelectedCarName(void) {
+    const CarInfo* info = GetCarInfo(garageCars[selectedCarIndex].carId);
+    return (info && info->displayName[0]) ? info->displayName : garageCars[selectedCarIndex].carName;
+}
+CarTuning* GetPlayerTuning(void) { return &playerTuning; }
+
+// ============================================================
+// UPDATE
+// ============================================================
+void UpdateGarageState(GameState *state, Car *playerCar) {
+    if (IsKeyPressed(KEY_TAB)) { showHistory = !showHistory; scrollOffset = 0.0f; }
+
+    // Navegación del menú de acciones (con flechas)
+    if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) {
+        menuSelection = (menuSelection + 1) % menuOptionCount;
+    }
+    if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) {
+        menuSelection = (menuSelection - 1 + menuOptionCount) % menuOptionCount;
+    }
+
+    // Navegación entre STOCK/PROPIOS
+    if (IsMenuLeftPressed()) {
+        showingStock = !showingStock;
+        selectedCarIndex = 0;
+        scrollOffset = 0.0f;
+    }
+    if (IsMenuRightPressed()) {
+        showingStock = !showingStock;
+        selectedCarIndex = 0;
+        scrollOffset = 0.0f;
+    }
+
+    // Navegación entre coches
+    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+        selectedCarIndex = (selectedCarIndex - 1 + carCount) % carCount;
+        scrollOffset = 0.0f;
+    }
+    if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+        selectedCarIndex = (selectedCarIndex + 1) % carCount;
+        scrollOffset = 0.0f;
+    }
+
+    // Acciones del menú
+    if (IsMenuConfirmPressed()) {
+        switch (menuSelection) {
+            case 0: // Tunear
+                if (playerCar->tuning == NULL) {
+                    InitCarTuning(&playerTuning);
+                    LoadCarTuning(&playerTuning, garageCars[selectedCarIndex].carName);
+                    playerCar->tuning = &playerTuning;
+                    ApplyTuningToCar(playerCar, &playerTuning);
+                }
+                *state = GAME_STATE_TUNING;
+                return;
+            case 1: // Probar en pista
+                InitCarFromJSON(playerCar, garageCars[selectedCarIndex].filePath);
+                LoadCarTuning(&playerTuning, garageCars[selectedCarIndex].carName);
+                ResetNitro(&playerTuning);
+                playerCar->tuning = &playerTuning;
+                ApplyTuningToCar(playerCar, &playerTuning);
+                *state = GAME_STATE_GAMEPLAY;
+                return;
+            case 2: // Favorito (placeholder)
+                break;
+            case 3: // Comparar (placeholder)
+                break;
+        }
+    }
+
+    if (IsGameplayExitPressed()) *state = GAME_STATE_MENU;
+}
+
+// ============================================================
+// DRAW PRINCIPAL
+// ============================================================
+// ============================================================
+// DIBUJO DE TEXTO CON SCROLL
+// ============================================================
+static void DrawTextClipped(const char* text, int x, int y, int maxWidth, int maxHeight, int fontSize, Color color, float* scroll) {
+    if (!text || !text[0]) return;
+    float s = UIGetScale();
+    int fs = (int)(fontSize * s);
+    int totalH = 0;
+    const char* p = text; char word[128], line[256]; int lineLen = 0; line[0] = '\0';
+    while (*p) {
+        int wLen = 0;
+        while (*p && *p != ' ' && wLen < 127) word[wLen++] = *p++;
+        word[wLen] = '\0';
+        if (*p == ' ') { word[wLen++] = ' '; word[wLen] = '\0'; p++; }
+        char test[256]; snprintf(test, sizeof(test), "%s%s", line, word);
+        if (MeasureText(test, fs) > maxWidth && lineLen > 0) { totalH += fs + 3; line[0] = '\0'; lineLen = 0; }
+        strcat(line, word); lineLen += wLen;
+    }
+    if (lineLen > 0) totalH += fs + 3;
+    if (totalH > maxHeight) { *scroll += 20.0f * GetFrameTime(); float ms = totalH - maxHeight + 20.0f; if (*scroll > ms) *scroll = -20.0f; }
+    else *scroll = 0.0f;
+    p = text; lineLen = 0; line[0] = '\0'; int drawY = y - (int)(*scroll);
+    while (*p) {
+        int wLen = 0;
+        while (*p && *p != ' ' && wLen < 127) word[wLen++] = *p++;
+        word[wLen] = '\0';
+        if (*p == ' ') { word[wLen++] = ' '; word[wLen] = '\0'; p++; }
+        char test[256]; snprintf(test, sizeof(test), "%s%s", line, word);
+        if (MeasureText(test, fs) > maxWidth && lineLen > 0) {
+            if (drawY + fs >= y && drawY <= y + maxHeight) DrawText(line, x, drawY, fs, color);
+            drawY += fs + 3; line[0] = '\0'; lineLen = 0;
+        }
+        strcat(line, word); lineLen += wLen;
+    }
+    if (lineLen > 0 && drawY + fs >= y && drawY <= y + maxHeight) DrawText(line, x, drawY, fs, color);
+}
+
+void DrawGarageState(void) {
+    UIDrawGarageBackground();
+    float s = UIGetScale();
+    int sw = GetScreenWidth(), sh = GetScreenHeight();
+    float time = (float)GetTime();
+
+    int leftW = (int)(sw * 0.35f);
+    int leftX = (int)(sw * 0.03f);
+    int rightX = leftX + leftW + (int)(sw * 0.02f);
+    int rightW = sw - rightX - leftX;
+    int contentY = (int)(44 * s);
+    int contentH = sh - contentY - (int)(56 * s);
+    
+    // Espacio para la imagen (16:9)
+    int imgAreaH = (int)(contentH * 0.55f);
+    int menuY = contentY + imgAreaH + (int)(8 * s);
+    int menuH = (int)(80 * s);
+    int indicatorY = menuY + menuH + (int)(4 * s);
+    int indicatorH = (int)(24 * s);
+    int arrowsY = contentY + imgAreaH / 2 - (int)(18 * s);
+
+    GarageCar* current = &garageCars[selectedCarIndex];
+    const CarInfo* carInfo = GetCarInfo(current->carId);
+
+    // ============================================================
+    // PANEL IZQUIERDO
+    // ============================================================
+    // Imagen
+    UIPanel imgPanel = { {leftX, contentY, leftW, imgAreaH}, Fade(BLACK, 0.55f), RED, 1.0f };
+    UIDrawPanel(imgPanel);
+    if (current->hasPreview) {
+        float imgW = (float)current->preview.width, imgH = (float)current->preview.height;
+        float scaleX = (float)(leftW - 20) / imgW;
+        float scaleY = (float)(imgAreaH - 20) / imgH;
+        float scale = (scaleX < scaleY) ? scaleX : scaleY;
+        int dw = (int)(imgW * scale), dh = (int)(imgH * scale);
+        DrawTextureEx(current->preview, (Vector2){leftX + (leftW - dw)/2, contentY + (imgAreaH - dh)/2}, 0.0f, scale, WHITE);
+    } else {
+        DrawText("[ SIN PREVIEW ]", leftX + leftW/2 - (int)(70*s), contentY + imgAreaH/2 - (int)(8*s), (int)(14*s), DARKGRAY);
+    }
+
+    // Menú de acciones (navegable con flechas)
+UIPanel menuPanel = { {leftX, menuY, leftW, menuH}, Fade(BLACK, 0.55f), Fade(RED, 0.6f), 1.0f };
+UIDrawPanel(menuPanel);
+int mx = leftX + (int)(12*s), my = menuY + (int)(10*s);
+int menuFont = (int)(13*s);
+const char* menuLabels[] = {"Tunear", "Probar en pista", "Favorito", "Comparar"};
+const char* menuKeys[] = {"[T]", "[ENTER]", "[F]", "[C]"};
+
+for (int i = 0; i < menuOptionCount; i++) {
+    if (i == menuSelection) {
+        DrawRectangle(mx - 2, my - 1, leftW - (int)(8*s), (int)(17*s), Fade(RED, 0.25f));
+        DrawText(">", mx, my, menuFont, GOLD);
+    }
+    Color mc = (i == menuSelection) ? RAYWHITE : LIGHTGRAY;
+    DrawText(menuLabels[i], mx + (int)(14*s), my, menuFont, mc);
+    DrawText(menuKeys[i], mx + leftW - (int)(70*s), my, (int)(10*s), Fade(GOLD, 0.6f));
+    my += (int)(17*s);
+}
+    // Flechas
+    if (carCount > 1) {
+        int arrowOff = (int)(sinf(time * 4.0f) * 4.0f);
+        DrawText("<", leftX - (int)(22*s) + arrowOff, arrowsY, (int)(30*s), GOLD);
+        DrawText(">", leftX + leftW + (int)(2*s) - arrowOff, arrowsY, (int)(30*s), GOLD);
+    }
+
+    // ============================================================
+    // PANEL DERECHO
+    // ============================================================
+    UIPanel rightPanel = { {rightX, contentY, rightW, contentH}, Fade(BLACK, 0.70f), RED, 1.0f };
+    UIDrawPanel(rightPanel);
+    int rx = rightX + (int)(14*s), ry = contentY + (int)(10*s);
+
+    // Nombre + año
+    const char* displayName = carInfo ? carInfo->displayName : current->carName;
+    int year = carInfo ? carInfo->year : 0;
+    DrawText(displayName, rx, ry, (int)(18*s), GOLD);
+    DrawText(TextFormat("%d", year), rx + MeasureText(displayName, (int)(18*s)) + (int)(8*s), ry + (int)(2*s), (int)(14*s), LIGHTGRAY);
+
+    // Specs rápidas
+    ry += (int)(24*s);
+    const char* driveStr = "RWD";
+    if (current->statsCached) { if (current->cachedDriveType == 0) driveStr = "FWD"; else if (current->cachedDriveType == 2) driveStr = "AWD"; }
+    int hp = carInfo ? carInfo->horsepower : 0;
+    DrawText(TextFormat("%s  |  %d HP  |  %.0f kg  |  Max %.0f km/h", driveStr, hp, current->statsCached ? current->cachedWeight : 0.0f, current->statsCached ? current->cachedMaxSpeed * 3.6f : 0.0f),
+             rx, ry, (int)(12*s), LIGHTGRAY);
+
+    if (!showHistory) {
+        // ============================================================
+        // VISTA STATS
+        // ============================================================
+        ry += (int)(22*s);
+        DrawLineEx((Vector2){rx, (float)ry}, (Vector2){rx + rightW - (int)(28*s), (float)ry}, 1.0f, Fade(RED, 0.4f));
+        ry += (int)(8*s);
+        DrawText("PIEZAS INSTALADAS", rx, ry, (int)(12*s), GOLD);
+        ry += (int)(18*s);
+
+        // Lista de piezas
+        const char* catNames[] = {"Motor","Turbo","Transmision","Suspension","Neumaticos","Frenos","ECU","Nitro"};
+        for (int i = 0; i < 8; i++) {
+            int partId = GetInstalledPartId(&playerTuning, (PartCategory)i);
+            const Part* part = GetPartById(partId);
+            const char* partName = part ? part->name : "Stock";
+            DrawText(TextFormat("%s: %s", catNames[i], partName), rx, ry, (int)(11*s), (partId > 0) ? GOLD : Fade(LIGHTGRAY, 0.6f));
+            ry += (int)(15*s);
+        }
+
+        // Barras de stats
+        ry += (int)(6*s);
+        DrawLineEx((Vector2){rx, (float)ry}, (Vector2){rx + rightW - (int)(28*s), (float)ry}, 1.0f, Fade(RED, 0.4f));
+        ry += (int)(8*s);
+        DrawText("ESTADISTICAS", rx, ry, (int)(12*s), GOLD);
+        ry += (int)(18*s);
+
+        if (current->statsCached) {
+            int barW = rightW - (int)(28*s), barH = (int)(7*s);
+            float sp = current->cachedMaxSpeed / 55.0f, ac = current->cachedAcceleration / 12.0f;
+            float br = current->cachedBraking / 12.0f, ha = current->cachedTurnSpeed / 4.0f;
+            float we = 1.0f - (current->cachedWeight / 2000.0f);
+
+            DrawText(TextFormat("VEL  %.0f km/h", current->cachedMaxSpeed * 3.6f), rx, ry, (int)(10*s), LIGHTGRAY);
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), barW - (int)(100*s), barH, Fade(WHITE, 0.1f));
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), (int)((barW - (int)(100*s)) * sp), barH, sp > 0.7f ? GREEN : (sp > 0.4f ? GOLD : RED));
+            ry += (int)(16*s);
+
+            DrawText(TextFormat("ACL  %.1f", current->cachedAcceleration), rx, ry, (int)(10*s), LIGHTGRAY);
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), barW - (int)(100*s), barH, Fade(WHITE, 0.1f));
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), (int)((barW - (int)(100*s)) * ac), barH, ac > 0.7f ? GREEN : (ac > 0.4f ? GOLD : RED));
+            ry += (int)(16*s);
+
+            DrawText(TextFormat("FRN  %.1f", current->cachedBraking), rx, ry, (int)(10*s), LIGHTGRAY);
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), barW - (int)(100*s), barH, Fade(WHITE, 0.1f));
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), (int)((barW - (int)(100*s)) * br), barH, br > 0.7f ? GREEN : (br > 0.4f ? GOLD : RED));
+            ry += (int)(16*s);
+
+            DrawText(TextFormat("MAN  %.1f", current->cachedTurnSpeed), rx, ry, (int)(10*s), LIGHTGRAY);
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), barW - (int)(100*s), barH, Fade(WHITE, 0.1f));
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), (int)((barW - (int)(100*s)) * ha), barH, ha > 0.7f ? GREEN : (ha > 0.4f ? GOLD : RED));
+            ry += (int)(16*s);
+
+            DrawText(TextFormat("LIG  %.0f kg", current->cachedWeight), rx, ry, (int)(10*s), LIGHTGRAY);
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), barW - (int)(100*s), barH, Fade(WHITE, 0.1f));
+            DrawRectangle(rx + (int)(100*s), ry + (int)(4*s), (int)((barW - (int)(100*s)) * we), barH, we > 0.7f ? GREEN : (we > 0.4f ? GOLD : RED));
+        }
+
+        DrawText("[TAB] Ver historia", rightX + rightW - (int)(130*s), contentY + contentH - (int)(18*s), (int)(10*s), Fade(GRAY, 0.6f));
+    } else {
+        // ============================================================
+        // VISTA HISTORIA
+        // ============================================================
+        ry += (int)(22*s);
+        DrawLineEx((Vector2){rx, (float)ry}, (Vector2){rx + rightW - (int)(28*s), (float)ry}, 1.0f, Fade(RED, 0.4f));
+        ry += (int)(8*s);
+        DrawText("HISTORIA", rx, ry, (int)(12*s), GOLD);
+        ry += (int)(18*s);
+
+        const char* desc = carInfo ? carInfo->description : "Sin descripcion.";
+        int textW = rightW - (int)(28*s);
+        int textH = (int)(contentH * 0.45f);
+        DrawTextClipped(desc, rx, ry, textW, textH, 13, Fade(WHITE, 0.8f), &scrollOffset);
+        ry += textH + (int)(8*s);
+
+        DrawLineEx((Vector2){rx, (float)ry}, (Vector2){rx + rightW - (int)(28*s), (float)ry}, 1.0f, Fade(RED, 0.4f));
+        ry += (int)(8*s);
+        DrawText("LOGROS", rx, ry, (int)(12*s), GOLD);
+        ry += (int)(16*s);
+
+        const char* champs = (carInfo && carInfo->championships[0]) ? carInfo->championships : "Sin logros registrados.";
+// Reemplazar ". " por ".\n" para forzar saltos de línea entre campeonatos
+char champsFormatted[512];
+TextCopy(champsFormatted, champs);
+for (int ci = 0; champsFormatted[ci]; ci++) {
+    if (champsFormatted[ci] == '.' && champsFormatted[ci+1] == ' ') {
+        champsFormatted[ci+1] = '\n';
+    }
+}
+DrawTextClipped(champsFormatted, rx, ry, textW, (int)(contentH * 0.2f), 11, Fade(LIGHTGRAY, 0.7f), &scrollOffset);
+        ry += (int)(contentH * 0.2f) + (int)(4*s);
+
+        const char* quote = (carInfo && carInfo->quote[0]) ? carInfo->quote : "";
+        if (quote[0]) {
+            DrawLineEx((Vector2){rx, (float)ry}, (Vector2){rx + rightW - (int)(28*s), (float)ry}, 1.0f, Fade(RED, 0.3f));
+            ry += (int)(4*s);
+            DrawText(quote, rx, ry, (int)(11*s), Fade(GOLD, 0.85f));
+        }
+
+        DrawText("[TAB] Ver estadisticas", rightX + rightW - (int)(150*s), contentY + contentH - (int)(18*s), (int)(10*s), Fade(GRAY, 0.6f));
+    }
+
+    // Pie con texto deslizante contextual
+const char* pieTexts[] = {
+    "TUNEAR: Modifica piezas y mejora tu coche",
+    "PROBAR EN PISTA: Sal a conducir con esta configuracion",
+    "FAVORITO: Marca este coche como favorito",
+    "COMPARAR: Compara stats con otro coche"
+};
+const char* pieText = pieTexts[menuSelection];
+int pieFont = (int)(13*s);
+int pieY = sh - (int)(30*s);
+float pieOffset = fmodf(time * 60.0f, MeasureText(pieText, pieFont) + sw);
+
+DrawRectangle(0, pieY - (int)(6*s), sw, (int)(30*s), Fade(BLACK, 0.8f));
+DrawLine(0, pieY - (int)(6*s), sw, pieY - (int)(6*s), Fade(RED, 0.5f));
+
+for (float px = -MeasureText(pieText, pieFont) + pieOffset; px < sw + MeasureText(pieText, pieFont); px += MeasureText(pieText, pieFont) + (int)(40*s)) {
+    DrawText(pieText, (int)px, pieY, pieFont, Fade(GOLD, 0.8f));
+}
+
+// Indicador de navegación
+DrawText(TextFormat("[%d/%d]", menuSelection+1, menuOptionCount), sw - (int)(50*s), pieY, (int)(10*s), Fade(GRAY, 0.5f));
+}
+
+RUTA: /home/ansmoun/Vein/src/systems/input.c
+LÍNEAS: 108
+CONTENIDO:
+#include "input.h"
+#include "car.h"
+#include "common.h"
+#include <stddef.h>
+
+static int actionMapping[INPUT_ACTION_COUNT];
+
+void InitInputSystem(void) {
+    actionMapping[INPUT_ACCELERATE] = KEY_W;
+    actionMapping[INPUT_BRAKE]      = KEY_S;
+    actionMapping[INPUT_LEFT]       = KEY_A;
+    actionMapping[INPUT_RIGHT]      = KEY_D;
+    actionMapping[INPUT_HANDBRAKE]  = KEY_SPACE;
+    actionMapping[INPUT_NITRO]      = KEY_LEFT_SHIFT;
+}
+
+int GetActionKey(GameAction action) {
+    if (action < 0 || action >= INPUT_ACTION_COUNT) return 0;
+    return actionMapping[action];
+}
+
+void SetActionKey(GameAction action, int key) {
+    if (action >= 0 && action < INPUT_ACTION_COUNT) {
+        actionMapping[action] = key;
+    }
+}
+
+bool IsActionDown(GameAction action) {
+    return IsKeyDown(actionMapping[action]);
+}
+
+bool IsActionPressed(GameAction action) {
+    return IsKeyPressed(actionMapping[action]);
+}
+
+bool IsMenuUpPressed(void)      { return (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)); }
+bool IsMenuDownPressed(void)    { return (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)); }
+bool IsMenuLeftPressed(void)    { return (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)); }
+bool IsMenuRightPressed(void)   { return (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)); }
+bool IsMenuConfirmPressed(void) { return (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)); }
+
+void UpdateSystemInputs(bool *devMode) {
+    if (IsKeyPressed(KEY_F3)) {
+        *devMode = !(*devMode);
+    }
+}
+
+void UpdateDeveloperShortcuts(bool *devMode, struct Car *playerCar) {
+    if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyDown(KEY_LEFT_SHIFT)) {
+        if (IsKeyPressed(KEY_P)) *devMode = !(*devMode);
+        if (IsKeyPressed(KEY_ONE)) SetTargetFPS(TARGET_FPS);
+        if (IsKeyPressed(KEY_R)) {
+            if (playerCar != NULL) {
+                playerCar->position = (Vector3){ 0.0f, 0.0f, 0.0f };
+                playerCar->speed = 0.0f;
+                playerCar->rotation = 0.0f;
+                playerCar->pitch = 0.0f;
+                playerCar->roll = 0.0f;
+            }
+        }
+    }
+}
+
+bool IsMenuGaragePressed(void)        { return IsKeyPressed(KEY_G); }
+bool IsGameplayExitPressed(void)      { return IsKeyPressed(KEY_ESCAPE); }
+bool IsTriggerDialoguePressed(void)   { return false; }
+bool IsDialogueAdvancePressed(void)   { return IsKeyPressed(KEY_SPACE); }
+bool IsGameplayHandbrakePressed(void) { return IsActionDown(INPUT_HANDBRAKE); }
+bool IsGameplayNitroDown(void)        { return IsActionDown(INPUT_NITRO); }
+
+const char* GetKeyNameStr(int key) {
+    if (key >= KEY_A && key <= KEY_Z) {
+        static char letter[2] = {0};
+        letter[0] = (char)key;
+        return letter;
+    }
+    switch (key) {
+        case KEY_SPACE:        return "ESPACIO";
+        case KEY_ENTER:        return "ENTER";
+        case KEY_UP:           return "ARRIBA";
+        case KEY_DOWN:         return "ABAJO";
+        case KEY_LEFT:         return "IZQUIERDA";
+        case KEY_RIGHT:        return "DERECHA";
+        case KEY_LEFT_SHIFT:   return "L-SHIFT";
+        case KEY_RIGHT_SHIFT:  return "R-SHIFT";
+        case KEY_LEFT_CONTROL: return "L-CTRL";
+        case KEY_RIGHT_CONTROL:return "R-CTRL";
+        case KEY_LEFT_ALT:     return "L-ALT";
+        case KEY_RIGHT_ALT:    return "R-ALT";
+        case KEY_TAB:          return "TAB";
+        case KEY_ZERO:         return "0";
+        case KEY_ONE:          return "1";
+        case KEY_TWO:          return "2";
+        case KEY_THREE:        return "3";
+        case KEY_FOUR:         return "4";
+        case KEY_FIVE:         return "5";
+        case KEY_SIX:          return "6";
+        case KEY_SEVEN:        return "7";
+        case KEY_EIGHT:        return "8";
+        case KEY_NINE:         return "9";
+        case KEY_F1:           return "F1";
+        case KEY_F2:           return "F2";
+        case KEY_F3:           return "F3";
+        case KEY_F4:           return "F4";
+        case KEY_F5:           return "F5";
+        default:               return "OTRA TECLA";
+    }
+}
+
+RUTA: /home/ansmoun/Vein/src/systems/parts.c
+LÍNEAS: 169
+CONTENIDO:
+#include "parts.h"
+#include "cJSON.h"
+#include "raylib.h"
+#include <string.h>
+#include <stdio.h>
+
+static Part partsDatabase[MAX_PARTS];
+static int partsCount = 0;
+
+static const char* categoryNames[PART_CATEGORY_COUNT] = {
+    "MOTOR", "TURBO", "TRANSMISION", "SUSPENSION",
+    "NEUMATICOS", "FRENOS", "ECU", "NITRO"
+};
+
+static PartCategory ParseCategoryString(const char* str) {
+    if (strcmp(str, "ENGINE") == 0) return PART_CATEGORY_ENGINE;
+    if (strcmp(str, "TURBO") == 0) return PART_CATEGORY_TURBO;
+    if (strcmp(str, "TRANSMISSION") == 0) return PART_CATEGORY_TRANSMISSION;
+    if (strcmp(str, "SUSPENSION") == 0) return PART_CATEGORY_SUSPENSION;
+    if (strcmp(str, "TIRES") == 0) return PART_CATEGORY_TIRES;
+    if (strcmp(str, "BRAKES") == 0) return PART_CATEGORY_BRAKES;
+    if (strcmp(str, "ECU") == 0) return PART_CATEGORY_ECU;
+    if (strcmp(str, "NITRO") == 0) return PART_CATEGORY_NITRO;
+    return PART_CATEGORY_ENGINE;
+}
+
+static void ParsePartFromJSON(cJSON* json, Part* part) {
+    cJSON* item;
+    
+    if ((item = cJSON_GetObjectItem(json, "id"))) part->id = item->valueint;
+    
+    if ((item = cJSON_GetObjectItem(json, "name"))) {
+        if (cJSON_IsString(item)) TextCopy(part->name, item->valuestring);
+    }
+    
+    if ((item = cJSON_GetObjectItem(json, "category"))) {
+        if (cJSON_IsString(item)) part->category = ParseCategoryString(item->valuestring);
+    }
+    
+    if ((item = cJSON_GetObjectItem(json, "price"))) part->price = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "weight"))) part->weight = (float)item->valuedouble;
+    
+    part->accelMultiplier = 1.0f;
+    part->maxSpeedMultiplier = 1.0f;
+    part->gripMultiplier = 1.0f;
+    part->brakingMultiplier = 1.0f;
+    part->handlingMultiplier = 1.0f;
+    part->weightMultiplier = 1.0f;
+    
+    if ((item = cJSON_GetObjectItem(json, "accelMultiplier"))) part->accelMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "maxSpeedMultiplier"))) part->maxSpeedMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "gripMultiplier"))) part->gripMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "brakingMultiplier"))) part->brakingMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "handlingMultiplier"))) part->handlingMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "weightMultiplier"))) part->weightMultiplier = (float)item->valuedouble;
+    
+    part->degradationRate = 1.0f;
+    part->turboLag = 0.0f;
+    part->nitroDuration = 0.0f;
+    part->nitroBoost = 1.0f;
+    
+    if ((item = cJSON_GetObjectItem(json, "degradationRate"))) part->degradationRate = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "turboLag"))) part->turboLag = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "nitroDuration"))) part->nitroDuration = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "nitroBoost"))) part->nitroBoost = (float)item->valuedouble;
+    
+    if ((item = cJSON_GetObjectItem(json, "description"))) {
+        if (cJSON_IsString(item)) TextCopy(part->description, item->valuestring);
+    } else {
+        TextCopy(part->description, "Sin descripcion");
+    }
+    
+    part->owned = false;
+}
+
+// Función auxiliar para cargar un archivo de categoría específico
+static void LoadCategoryFile(const char* filename) {
+    char* fileText = LoadFileText(filename);
+    if (fileText == NULL) {
+        TraceLog(LOG_WARNING, "LoadCategoryFile: No se pudo cargar %s", filename);
+        return;
+    }
+    
+    cJSON* json = cJSON_Parse(fileText);
+    if (json == NULL) {
+        TraceLog(LOG_WARNING, "LoadCategoryFile: JSON invalido en %s", filename);
+        UnloadFileText(fileText);
+        return;
+    }
+    
+    cJSON* partsArray = cJSON_GetObjectItem(json, "parts");
+    if (partsArray == NULL || !cJSON_IsArray(partsArray)) {
+        TraceLog(LOG_WARNING, "LoadCategoryFile: No se encontro array 'parts' en %s", filename);
+        cJSON_Delete(json);
+        UnloadFileText(fileText);
+        return;
+    }
+    
+    int arraySize = cJSON_GetArraySize(partsArray);
+    int loadedCount = 0;
+    
+    for (int i = 0; i < arraySize && partsCount < MAX_PARTS; i++) {
+        cJSON* partJson = cJSON_GetArrayItem(partsArray, i);
+        if (partJson != NULL) {
+            ParsePartFromJSON(partJson, &partsDatabase[partsCount]);
+            partsCount++;
+            loadedCount++;
+        }
+    }
+    
+    cJSON_Delete(json);
+    UnloadFileText(fileText);
+    
+    TraceLog(LOG_INFO, "LoadCategoryFile: %d piezas cargadas desde %s", loadedCount, filename);
+}
+
+void InitPartsSystem(void) {
+    partsCount = 0;
+    memset(partsDatabase, 0, sizeof(partsDatabase));
+    
+    // Cargar cada archivo de categoría por separado
+    LoadCategoryFile("assets/data/parts/engines.json");
+    LoadCategoryFile("assets/data/parts/turbos.json");
+    LoadCategoryFile("assets/data/parts/transmissions.json");
+    LoadCategoryFile("assets/data/parts/suspensions.json");
+    LoadCategoryFile("assets/data/parts/tires.json");
+    LoadCategoryFile("assets/data/parts/brakes.json");
+    LoadCategoryFile("assets/data/parts/ecus.json");
+    LoadCategoryFile("assets/data/parts/nitros.json");
+    
+    TraceLog(LOG_INFO, "InitPartsSystem: Total de %d piezas cargadas", partsCount);
+}
+
+void ClosePartsSystem(void) {}
+
+const Part* GetPartById(int id) {
+    for (int i = 0; i < partsCount; i++) {
+        if (partsDatabase[i].id == id) return &partsDatabase[i];
+    }
+    return NULL;
+}
+
+int GetPartsByCategory(PartCategory category, const Part** outArray, int maxSize) {
+    int count = 0;
+    for (int i = 0; i < partsCount && count < maxSize; i++) {
+        if (partsDatabase[i].category == category) {
+            outArray[count] = &partsDatabase[i];
+            count++;
+        }
+    }
+    return count;
+}
+
+int GetTotalPartsCount(void) { return partsCount; }
+
+const char* GetPartCategoryName(PartCategory category) {
+    if (category >= 0 && category < PART_CATEGORY_COUNT) return categoryNames[category];
+    return "DESCONOCIDO";
+}
+
+void PrintAllParts(void) {
+    TraceLog(LOG_INFO, "=== BASE DE DATOS DE PIEZAS ===");
+    for (int i = 0; i < partsCount; i++) {
+        TraceLog(LOG_INFO, "[%d] %s (%s) - $%.0f - %.1fkg",
+                 partsDatabase[i].id, partsDatabase[i].name,
+                 categoryNames[partsDatabase[i].category],
+                 partsDatabase[i].price, partsDatabase[i].weight);
+    }
+}
+
+RUTA: /home/ansmoun/Vein/src/systems/tuning.c
+LÍNEAS: 451
+CONTENIDO:
+#include "tuning.h"
+#include "parts.h"
+#include "cJSON.h"
+#include "raylib.h"
+#include "raymath.h"
+#include <string.h>
+#include <stdio.h>
+#include <math.h>
+
+static TuningPreset presets[MAX_PRESETS];
+static int presetCount = 0;
+static char currentCarName[64] = "";
+
+void InitTuningSystem(void) {
+    presetCount = 0;
+    memset(presets, 0, sizeof(presets));
+    memset(currentCarName, 0, sizeof(currentCarName));
+    TraceLog(LOG_INFO, "InitTuningSystem: Sistema de tuning inicializado");
+}
+
+void CloseTuningSystem(void) {
+    TraceLog(LOG_INFO, "CloseTuningSystem: Sistema de tuning cerrado");
+}
+
+void InitCarTuning(CarTuning* tuning) {
+    memset(tuning, 0, sizeof(CarTuning));
+    tuning->nitroRemaining = 100.0f;
+    tuning->nitroActive = false;
+    tuning->currentPreset = -1;
+    
+    tuning->enginePartId = 0;
+    tuning->turboPartId = 0;
+    tuning->transmissionPartId = 0;
+    tuning->suspensionPartId = 0;
+    tuning->tiresPartId = 0;
+    tuning->brakesPartId = 0;
+    tuning->ecuPartId = 0;
+    tuning->nitroSystemId = 0;
+    
+    tuning->wear.engineWear = 0.0f;
+    tuning->wear.turboWear = 0.0f;
+    tuning->wear.transmissionWear = 0.0f;
+    tuning->wear.suspensionWear = 0.0f;
+    tuning->wear.tiresWear = 0.0f;
+    tuning->wear.brakesWear = 0.0f;
+    tuning->wear.ecuWear = 0.0f;
+    tuning->wear.nitroWear = 0.0f;
+}
+
+void ApplyTuningToCar(Car* car, const CarTuning* tuning) {
+    if (car == NULL || tuning == NULL) return;
+    
+    float totalAccelMult = 1.0f;
+    float totalSpeedMult = 1.0f;
+    float totalGripMult = 1.0f;
+    float totalBrakeMult = 1.0f;
+    float totalHandlingMult = 1.0f;
+    float totalWeightAdd = 0.0f;
+    
+    int partIds[] = {
+        tuning->enginePartId, tuning->turboPartId,
+        tuning->transmissionPartId, tuning->suspensionPartId,
+        tuning->tiresPartId, tuning->brakesPartId,
+        tuning->ecuPartId, tuning->nitroSystemId
+    };
+    
+    for (int i = 0; i < 8; i++) {
+        if (partIds[i] > 0) {
+            const Part* part = GetPartById(partIds[i]);
+            if (part != NULL) {
+                totalAccelMult *= part->accelMultiplier;
+                totalSpeedMult *= part->maxSpeedMultiplier;
+                totalGripMult *= part->gripMultiplier;
+                totalBrakeMult *= part->brakingMultiplier;
+                totalHandlingMult *= part->handlingMultiplier;
+                totalWeightAdd += part->weight;
+            }
+        }
+    }
+    
+    // Penalización por desgaste promedio
+    float wearPenalty = 1.0f;
+    float avgWear = (tuning->wear.engineWear + tuning->wear.turboWear +
+                     tuning->wear.transmissionWear + tuning->wear.suspensionWear +
+                     tuning->wear.tiresWear + tuning->wear.brakesWear +
+                     tuning->wear.ecuWear + tuning->wear.nitroWear) / 8.0f;
+    
+    if (avgWear > 0.5f) wearPenalty -= (avgWear - 0.5f) * 0.5f;
+    if (wearPenalty < 0.5f) wearPenalty = 0.5f;
+    
+    car->acceleration *= totalAccelMult * wearPenalty;
+    car->maxSpeed *= totalSpeedMult * wearPenalty;
+    car->friction *= totalGripMult * wearPenalty;
+    car->braking *= totalBrakeMult * wearPenalty;  // CORREGIDO: era brakeForce
+    car->turnSpeed *= totalHandlingMult * wearPenalty;
+    car->weight += totalWeightAdd;
+    
+    // Bonus de velocidad máxima por nitro (solo si está instalado)
+    if (tuning->nitroSystemId > 0) {
+        const Part* nitroPart = GetPartById(tuning->nitroSystemId);
+        if (nitroPart != NULL) {
+            car->maxSpeed *= (1.0f + (nitroPart->nitroBoost - 1.0f) * 0.1f);
+        }
+    }
+    
+    TraceLog(LOG_INFO, "ApplyTuningToCar: Peso final %.1fkg, Acel x%.2f, Grip x%.2f",
+             car->weight, totalAccelMult * wearPenalty, totalGripMult * wearPenalty);
+}
+
+void UpdateTuningWear(CarTuning* tuning, const Car* car, float dt) {
+    if (tuning == NULL || car == NULL) return;
+    
+    const float RPM_THRESHOLD = 0.85f;
+    const float SLIP_THRESHOLD = 15.0f;
+    const float SPEED_THRESHOLD = 20.0f;
+    const float BASE_WEAR_RATE = 0.0001f;
+    
+    // Motor: daño por altas RPM
+    if (car->rpm > car->maxRpm * RPM_THRESHOLD) {
+        float rpmFactor = (car->rpm - car->maxRpm * RPM_THRESHOLD) / (car->maxRpm * (1.0f - RPM_THRESHOLD));
+        tuning->wear.engineWear += BASE_WEAR_RATE * rpmFactor * dt;
+    }
+    
+    // Turbo: daño cuando está en boost
+    if (tuning->turboPartId > 0 && car->rpm > car->maxRpm * 0.7f) {
+        const Part* turbo = GetPartById(tuning->turboPartId);
+        if (turbo != NULL) {
+            tuning->wear.turboWear += BASE_WEAR_RATE * turbo->degradationRate * dt;
+        }
+    }
+    
+    // Neumáticos: daño por drifts (alto slip angle)
+    if (fabsf(car->visualSlipAngle) > SLIP_THRESHOLD) {
+        float slipFactor = (fabsf(car->visualSlipAngle) - SLIP_THRESHOLD) / 30.0f;
+        tuning->wear.tiresWear += BASE_WEAR_RATE * 3.0f * slipFactor * dt;
+    }
+    
+    // Neumáticos: daño por velocidad
+    tuning->wear.tiresWear += BASE_WEAR_RATE * 0.5f * (car->speed / car->maxSpeed) * dt;
+    
+    // Frenos: daño por uso a alta velocidad
+    if (car->speed > SPEED_THRESHOLD) {
+        tuning->wear.brakesWear += BASE_WEAR_RATE * (car->speed / car->maxSpeed) * dt;
+    }
+    
+    // Desgaste pasivo de otros componentes
+    tuning->wear.suspensionWear += BASE_WEAR_RATE * 0.3f * dt;
+    tuning->wear.transmissionWear += BASE_WEAR_RATE * 0.2f * dt;
+    tuning->wear.ecuWear += BASE_WEAR_RATE * 0.1f * dt;
+    
+    // Nitro: daño cuando está activo
+    if (tuning->nitroActive && tuning->nitroSystemId > 0) {
+        const Part* nitro = GetPartById(tuning->nitroSystemId);
+        if (nitro != NULL) {
+            tuning->wear.nitroWear += BASE_WEAR_RATE * nitro->degradationRate * 2.0f * dt;
+        }
+    }
+    
+    // Factor de peso: coches pesados desgastan más neumáticos/frenos/suspensión
+    float weightFactor = car->weight / 1200.0f;
+    tuning->wear.tiresWear *= weightFactor;
+    tuning->wear.brakesWear *= weightFactor;
+    tuning->wear.suspensionWear *= weightFactor;
+    
+    // Clamp todos los valores de desgaste entre 0.0 y 1.0
+    tuning->wear.engineWear = Clamp(tuning->wear.engineWear, 0.0f, 1.0f);
+    tuning->wear.turboWear = Clamp(tuning->wear.turboWear, 0.0f, 1.0f);
+    tuning->wear.transmissionWear = Clamp(tuning->wear.transmissionWear, 0.0f, 1.0f);
+    tuning->wear.suspensionWear = Clamp(tuning->wear.suspensionWear, 0.0f, 1.0f);
+    tuning->wear.tiresWear = Clamp(tuning->wear.tiresWear, 0.0f, 1.0f);
+    tuning->wear.brakesWear = Clamp(tuning->wear.brakesWear, 0.0f, 1.0f);
+    tuning->wear.ecuWear = Clamp(tuning->wear.ecuWear, 0.0f, 1.0f);
+    tuning->wear.nitroWear = Clamp(tuning->wear.nitroWear, 0.0f, 1.0f);
+}
+
+void SetPartInstalled(CarTuning* tuning, PartCategory category, int partId) {
+    if (tuning == NULL) return;
+    
+    switch (category) {
+        case PART_CATEGORY_ENGINE: tuning->enginePartId = partId; break;
+        case PART_CATEGORY_TURBO: tuning->turboPartId = partId; break;
+        case PART_CATEGORY_TRANSMISSION: tuning->transmissionPartId = partId; break;
+        case PART_CATEGORY_SUSPENSION: tuning->suspensionPartId = partId; break;
+        case PART_CATEGORY_TIRES: tuning->tiresPartId = partId; break;
+        case PART_CATEGORY_BRAKES: tuning->brakesPartId = partId; break;
+        case PART_CATEGORY_ECU: tuning->ecuPartId = partId; break;
+        case PART_CATEGORY_NITRO: tuning->nitroSystemId = partId; break;
+        default: break;
+    }
+}
+
+int GetInstalledPartId(const CarTuning* tuning, PartCategory category) {
+    if (tuning == NULL) return 0;
+    
+    switch (category) {
+        case PART_CATEGORY_ENGINE: return tuning->enginePartId;
+        case PART_CATEGORY_TURBO: return tuning->turboPartId;
+        case PART_CATEGORY_TRANSMISSION: return tuning->transmissionPartId;
+        case PART_CATEGORY_SUSPENSION: return tuning->suspensionPartId;
+        case PART_CATEGORY_TIRES: return tuning->tiresPartId;
+        case PART_CATEGORY_BRAKES: return tuning->brakesPartId;
+        case PART_CATEGORY_ECU: return tuning->ecuPartId;
+        case PART_CATEGORY_NITRO: return tuning->nitroSystemId;
+        default: return 0;
+    }
+}
+
+// CORREGIDO: Guardado manual sin cJSON_Print (tu cJSON es minimalista)
+void SaveCarTuning(const CarTuning* tuning, const char* carName) {
+    if (tuning == NULL || carName == NULL) return;
+    
+    char filename[256];
+    snprintf(filename, sizeof(filename), "assets/data/tuning/%s_tuning.json", carName);
+    
+    // Construir JSON manualmente con snprintf
+    char jsonBuffer[2048];
+    snprintf(jsonBuffer, sizeof(jsonBuffer),
+        "{\n"
+        "    \"enginePartId\": %d,\n"
+        "    \"turboPartId\": %d,\n"
+        "    \"transmissionPartId\": %d,\n"
+        "    \"suspensionPartId\": %d,\n"
+        "    \"tiresPartId\": %d,\n"
+        "    \"brakesPartId\": %d,\n"
+        "    \"ecuPartId\": %d,\n"
+        "    \"nitroSystemId\": %d,\n"
+        "    \"wear\": {\n"
+        "        \"engineWear\": %.4f,\n"
+        "        \"turboWear\": %.4f,\n"
+        "        \"transmissionWear\": %.4f,\n"
+        "        \"suspensionWear\": %.4f,\n"
+        "        \"tiresWear\": %.4f,\n"
+        "        \"brakesWear\": %.4f,\n"
+        "        \"ecuWear\": %.4f,\n"
+        "        \"nitroWear\": %.4f\n"
+        "    },\n"
+        "    \"currentPreset\": %d\n"
+        "}\n",
+        tuning->enginePartId, tuning->turboPartId,
+        tuning->transmissionPartId, tuning->suspensionPartId,
+        tuning->tiresPartId, tuning->brakesPartId,
+        tuning->ecuPartId, tuning->nitroSystemId,
+        tuning->wear.engineWear, tuning->wear.turboWear,
+        tuning->wear.transmissionWear, tuning->wear.suspensionWear,
+        tuning->wear.tiresWear, tuning->wear.brakesWear,
+        tuning->wear.ecuWear, tuning->wear.nitroWear,
+        tuning->currentPreset
+    );
+    
+    SaveFileText(filename, jsonBuffer);
+    TraceLog(LOG_INFO, "SaveCarTuning: Guardado en %s", filename);
+}
+
+bool LoadCarTuning(CarTuning* tuning, const char* carName) {
+    if (tuning == NULL || carName == NULL) return false;
+    
+    InitCarTuning(tuning);
+    
+    char filename[256];
+    snprintf(filename, sizeof(filename), "assets/data/tuning/%s_tuning.json", carName);
+    
+    char* fileText = LoadFileText(filename);
+    if (fileText == NULL) {
+        TraceLog(LOG_WARNING, "LoadCarTuning: No se encontro %s, usando tuning por defecto", filename);
+        return false;
+    }
+    
+    cJSON* json = cJSON_Parse(fileText);
+    if (json == NULL) {
+        TraceLog(LOG_WARNING, "LoadCarTuning: JSON invalido en %s", filename);
+        UnloadFileText(fileText);
+        return false;
+    }
+    
+    cJSON* item;
+    if ((item = cJSON_GetObjectItem(json, "enginePartId"))) tuning->enginePartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "turboPartId"))) tuning->turboPartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "transmissionPartId"))) tuning->transmissionPartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "suspensionPartId"))) tuning->suspensionPartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "tiresPartId"))) tuning->tiresPartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "brakesPartId"))) tuning->brakesPartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "ecuPartId"))) tuning->ecuPartId = item->valueint;
+    if ((item = cJSON_GetObjectItem(json, "nitroSystemId"))) tuning->nitroSystemId = item->valueint;
+    
+    cJSON* wearObj = cJSON_GetObjectItem(json, "wear");
+    if (wearObj != NULL) {
+        if ((item = cJSON_GetObjectItem(wearObj, "engineWear"))) tuning->wear.engineWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "turboWear"))) tuning->wear.turboWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "transmissionWear"))) tuning->wear.transmissionWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "suspensionWear"))) tuning->wear.suspensionWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "tiresWear"))) tuning->wear.tiresWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "brakesWear"))) tuning->wear.brakesWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "ecuWear"))) tuning->wear.ecuWear = (float)item->valuedouble;
+        if ((item = cJSON_GetObjectItem(wearObj, "nitroWear"))) tuning->wear.nitroWear = (float)item->valuedouble;
+    }
+    
+    if ((item = cJSON_GetObjectItem(json, "currentPreset"))) tuning->currentPreset = item->valueint;
+    
+    cJSON_Delete(json);
+    UnloadFileText(fileText);
+    
+    TextCopy(currentCarName, carName);
+    
+    TraceLog(LOG_INFO, "LoadCarTuning: Cargado desde %s", filename);
+    return true;
+}
+
+void SavePreset(const CarTuning* tuning, int presetIndex, const char* presetName) {
+    if (tuning == NULL || presetIndex < 0 || presetIndex >= MAX_PRESETS) return;
+    
+    presets[presetIndex].enginePartId = tuning->enginePartId;
+    presets[presetIndex].turboPartId = tuning->turboPartId;
+    presets[presetIndex].transmissionPartId = tuning->transmissionPartId;
+    presets[presetIndex].suspensionPartId = tuning->suspensionPartId;
+    presets[presetIndex].tiresPartId = tuning->tiresPartId;
+    presets[presetIndex].brakesPartId = tuning->brakesPartId;
+    presets[presetIndex].ecuPartId = tuning->ecuPartId;
+    presets[presetIndex].nitroSystemId = tuning->nitroSystemId;
+    
+    if (presetName != NULL) {
+        TextCopy(presets[presetIndex].name, presetName);
+    } else {
+        snprintf(presets[presetIndex].name, sizeof(presets[presetIndex].name), "Preset %d", presetIndex + 1);
+    }
+    
+    if (presetIndex >= presetCount) presetCount = presetIndex + 1;
+    TraceLog(LOG_INFO, "SavePreset: Guardado preset %d como '%s'", presetIndex, presets[presetIndex].name);
+}
+
+void LoadPreset(CarTuning* tuning, int presetIndex) {
+    if (tuning == NULL || presetIndex < 0 || presetIndex >= presetCount) return;
+    
+    tuning->enginePartId = presets[presetIndex].enginePartId;
+    tuning->turboPartId = presets[presetIndex].turboPartId;
+    tuning->transmissionPartId = presets[presetIndex].transmissionPartId;
+    tuning->suspensionPartId = presets[presetIndex].suspensionPartId;
+    tuning->tiresPartId = presets[presetIndex].tiresPartId;
+    tuning->brakesPartId = presets[presetIndex].brakesPartId;
+    tuning->ecuPartId = presets[presetIndex].ecuPartId;
+    tuning->nitroSystemId = presets[presetIndex].nitroSystemId;
+    
+    tuning->currentPreset = presetIndex;
+    TraceLog(LOG_INFO, "LoadPreset: Cargado preset %d '%s'", presetIndex, presets[presetIndex].name);
+}
+
+int GetPresetCount(const char* carName) {
+    return presetCount;
+}
+
+float GetTotalPartsWeight(const CarTuning* tuning) {
+    if (tuning == NULL) return 0.0f;
+    
+    float totalWeight = 0.0f;
+    int partIds[] = {
+        tuning->enginePartId, tuning->turboPartId,
+        tuning->transmissionPartId, tuning->suspensionPartId,
+        tuning->tiresPartId, tuning->brakesPartId,
+        tuning->ecuPartId, tuning->nitroSystemId
+    };
+    
+    for (int i = 0; i < 8; i++) {
+        if (partIds[i] > 0) {
+            const Part* part = GetPartById(partIds[i]);
+            if (part != NULL) totalWeight += part->weight;
+        }
+    }
+    return totalWeight;
+}
+
+float GetTotalPartsCost(const CarTuning* tuning) {
+    if (tuning == NULL) return 0.0f;
+    
+    float totalCost = 0.0f;
+    int partIds[] = {
+        tuning->enginePartId, tuning->turboPartId,
+        tuning->transmissionPartId, tuning->suspensionPartId,
+        tuning->tiresPartId, tuning->brakesPartId,
+        tuning->ecuPartId, tuning->nitroSystemId
+    };
+    
+    for (int i = 0; i < 8; i++) {
+        if (partIds[i] > 0) {
+            const Part* part = GetPartById(partIds[i]);
+            if (part != NULL) totalCost += part->price;
+        }
+    }
+    return totalCost;
+}
+
+void RepairPart(CarTuning* tuning, PartCategory category, bool fullRepair) {
+    if (tuning == NULL) return;
+    
+    float* wearPtr = NULL;
+    switch (category) {
+        case PART_CATEGORY_ENGINE: wearPtr = &tuning->wear.engineWear; break;
+        case PART_CATEGORY_TURBO: wearPtr = &tuning->wear.turboWear; break;
+        case PART_CATEGORY_TRANSMISSION: wearPtr = &tuning->wear.transmissionWear; break;
+        case PART_CATEGORY_SUSPENSION: wearPtr = &tuning->wear.suspensionWear; break;
+        case PART_CATEGORY_TIRES: wearPtr = &tuning->wear.tiresWear; break;
+        case PART_CATEGORY_BRAKES: wearPtr = &tuning->wear.brakesWear; break;
+        case PART_CATEGORY_ECU: wearPtr = &tuning->wear.ecuWear; break;
+        case PART_CATEGORY_NITRO: wearPtr = &tuning->wear.nitroWear; break;
+        default: return;
+    }
+    
+    if (wearPtr != NULL) {
+        *wearPtr = fullRepair ? 0.0f : 0.5f;
+        TraceLog(LOG_INFO, "RepairPart: %s reparado al %.0f%%",
+                 GetPartCategoryName(category), (1.0f - *wearPtr) * 100.0f);
+    }
+}
+
+float GetPartWear(const CarTuning* tuning, PartCategory category) {
+    if (tuning == NULL) return 0.0f;
+    
+    switch (category) {
+        case PART_CATEGORY_ENGINE: return tuning->wear.engineWear;
+        case PART_CATEGORY_TURBO: return tuning->wear.turboWear;
+        case PART_CATEGORY_TRANSMISSION: return tuning->wear.transmissionWear;
+        case PART_CATEGORY_SUSPENSION: return tuning->wear.suspensionWear;
+        case PART_CATEGORY_TIRES: return tuning->wear.tiresWear;
+        case PART_CATEGORY_BRAKES: return tuning->wear.brakesWear;
+        case PART_CATEGORY_ECU: return tuning->wear.ecuWear;
+        case PART_CATEGORY_NITRO: return tuning->wear.nitroWear;
+        default: return 0.0f;
+    }
+}
+
+void UseNitro(CarTuning* tuning, float dt) {
+    if (tuning == NULL || tuning->nitroSystemId <= 0) return;
+    
+    const Part* nitroPart = GetPartById(tuning->nitroSystemId);
+    if (nitroPart == NULL || nitroPart->nitroDuration <= 0.0f) return;
+    
+    if (tuning->nitroRemaining > 0.0f) {
+        tuning->nitroActive = true;
+        tuning->nitroRemaining -= (100.0f / nitroPart->nitroDuration) * dt;
+        if (tuning->nitroRemaining < 0.0f) {
+            tuning->nitroRemaining = 0.0f;
+            tuning->nitroActive = false;
+        }
+    } else {
+        tuning->nitroActive = false;
+    }
+}
+
+void ResetNitro(CarTuning* tuning) {
+    if (tuning == NULL) return;
+    tuning->nitroRemaining = 100.0f;
+    tuning->nitroActive = false;
+}
+
+RUTA: /home/ansmoun/Vein/src/ui/hud.c
+LÍNEAS: 120
+CONTENIDO:
+#include "hud.h"
+#include "raylib.h"
+#include "input.h"
+#include "tuning.h"
+#include "ui_core.h"
+#include "raymath.h"
+#include <math.h>
+#include <stddef.h>
+#include <string.h>
+
+void DrawCarHUD(const Car *car) {
+    if (car == NULL) return;
+
+    int speedKmh = (int)(fabsf(car->speed) * 3.6f);
+    int sw = GetScreenWidth();
+    int sh = GetScreenHeight();
+
+    // ── Velocímetro (esquina inferior derecha) ──
+    int hudX = sw - 200;
+    int hudY = sh - 150;
+
+    // Fondo espejo
+    DrawRectangle(hudX - 5, hudY - 5, 190, 110, Fade(BLACK, 0.55f));
+    DrawRectangleLines(hudX - 5, hudY - 5, 190, 110, Fade(RED, 0.4f));
+
+    // Velocidad
+    DrawText(TextFormat("%03d", speedKmh), hudX + 10, hudY, 48, RAYWHITE);
+    DrawText("km/h", hudX + 120, hudY + 30, 12, Fade(LIGHTGRAY, 0.7f));
+
+    // Marcha
+    char gearStr[2] = "N";
+    if (car->speed < -0.1f) gearStr[0] = 'R';
+    else if (car->currentGear == 0 && fabsf(car->speed) < 0.1f) gearStr[0] = 'N';
+    else gearStr[0] = '1' + car->currentGear;
+
+    DrawText(gearStr, hudX + 10, hudY + 52, 32, GOLD);
+
+    // ── Tacómetro (barra inferior) ──
+    int tacoW = 180, tacoH = 6;
+    int tacoX = hudX, tacoY = hudY + 92;
+
+    DrawRectangle(tacoX, tacoY, tacoW, tacoH, Fade(WHITE, 0.1f));
+    float rpmRatio = Clamp(car->rpm / car->maxRpm, 0.0f, 1.0f);
+    int fillW = (int)(tacoW * rpmRatio);
+
+    Color rpmColor = GREEN;
+    if (rpmRatio > 0.85f) rpmColor = RED;
+    else if (rpmRatio > 0.65f) rpmColor = GOLD;
+
+    DrawRectangle(tacoX, tacoY, fillW, tacoH, rpmColor);
+    DrawRectangleLines(tacoX, tacoY, tacoW, tacoH, Fade(WHITE, 0.3f));
+
+    // ── Alerta de freno de mano ──
+    if (IsGameplayHandbrakePressed()) {
+        if (((int)(GetTime() * 5) % 2) == 0) {
+            DrawRectangle(hudX - 5, hudY - 30, 190, 22, Fade(RED, 0.8f));
+            DrawText("FRENO DE MANO", hudX + 15, hudY - 27, 12, RAYWHITE);
+        }
+    }
+
+    // ── Barra de nitro ──
+    if (car->tuning != NULL && car->tuning->nitroSystemId > 0) {
+        int nitroW = 180, nitroH = 8;
+        int nitroX = hudX, nitroY = hudY - 18;
+
+        DrawRectangle(nitroX, nitroY, nitroW, nitroH, Fade(BLACK, 0.7f));
+
+        float nitroPct = car->tuning->nitroRemaining / 100.0f;
+        int nitroFill = (int)(nitroW * nitroPct);
+
+        Color nitroColor = LIME;
+        if (nitroPct < 0.25f) nitroColor = RED;
+        else if (nitroPct < 0.50f) nitroColor = GOLD;
+
+        if (car->tuning->nitroActive) {
+            float pulse = UIGetPulse();
+            nitroColor.r = (unsigned char)(nitroColor.r * (0.6f + pulse * 0.4f));
+            nitroColor.g = (unsigned char)(nitroColor.g * (0.6f + pulse * 0.4f));
+            nitroColor.b = (unsigned char)(nitroColor.b * (0.6f + pulse * 0.4f));
+        }
+
+        DrawRectangle(nitroX, nitroY, nitroFill, nitroH, nitroColor);
+        DrawRectangleLines(nitroX, nitroY, nitroW, nitroH, Fade(WHITE, 0.3f));
+
+        DrawText(car->tuning->nitroActive ? "N2O BOOST!" : "N2O",
+                 nitroX + 2, nitroY - 12, 10, car->tuning->nitroActive ? RED : Fade(LIGHTGRAY, 0.7f));
+    }
+
+    // ── Indicador de derrape ──
+    if (car->driftMomentum > 0.3f) {
+        int driftAlpha = (int)(car->driftMomentum * 200);
+        DrawText("DRIFT", sw/2 - 30, sh - 60, 18, Fade(GOLD, driftAlpha / 255.0f));
+    }
+}
+
+void DrawPhysicsDebugHUD(const Car *car) {
+    if (car == NULL) return;
+
+    int x = 10, y = 10, font = 12, lh = 16;
+    DrawRectangle(x - 4, y - 4, 290, 200, Fade(BLACK, 0.7f));
+
+    const char* dStr = "???";
+    if (car->driveType == DRIVE_FWD) dStr = "FWD";
+    else if (car->driveType == DRIVE_RWD) dStr = "RWD";
+    else if (car->driveType == DRIVE_AWD) dStr = "AWD";
+
+    DrawText(TextFormat("Vel: %.0f km/h | %s | %.0f kg", fabsf(car->speed) * 3.6f, dStr, car->weight), x, y, font, WHITE); y += lh;
+    DrawText(TextFormat("RPM: %.0f/%.0f | Marcha: %d", car->rpm, car->maxRpm, car->currentGear + 1), x, y, font, WHITE); y += lh;
+
+    Color slipC = WHITE;
+    if (fabsf(car->visualSlipAngle) > 5) slipC = YELLOW;
+    if (fabsf(car->visualSlipAngle) > 15) slipC = ORANGE;
+    if (fabsf(car->visualSlipAngle) > 30) slipC = RED;
+    DrawText(TextFormat("Slip: %+.1f° | AngVel: %+.2f", car->visualSlipAngle, car->angularVelocity), x, y, font, slipC); y += lh;
+    DrawText(TextFormat("Drift: %.2f | Pitch: %+.2f | Roll: %+.2f", car->driftMomentum, car->pitch, car->roll), x, y, font, WHITE); y += lh;
+    DrawText(TextFormat("Shift: %.2fs | RevCut: %s", car->shiftTimer, car->revLimiterTimer > 0 ? "SI" : "NO"), x, y, font, WHITE); y += lh;
+
+    if (car->tuning && car->tuning->nitroSystemId > 0)
+        DrawText(TextFormat("N2O: %.0f%% %s", car->tuning->nitroRemaining, car->tuning->nitroActive ? "ACTIVO" : ""), x, y, font, car->tuning->nitroActive ? RED : LIME);
+}
+
+RUTA: /home/ansmoun/Vein/src/ui/menu.c
+LÍNEAS: 194
+CONTENIDO:
+#include "menu.h"
+#include "raylib.h"
+#include "input.h"
+#include "garage.h"
+#include "tuning.h"
+#include "ui_core.h"
+#include <math.h>
+#include <string.h>
+#include <stdlib.h>
+
+static int currentMainLine = MAIN_MENU_CAREER;
+static float logoTimer = 0.0f;
+static bool quickRaceOpen = false;
+static int quickRaceSelection = 0;
+static bool showExitConfirm = false;
+static float submenuSlide = 0.0f;
+
+static char frases[20][128];
+static int fraseCount = 0;
+static int fraseIdx = 0;
+static bool fraseLoaded = false;
+
+static void LoadFrases(void) {
+    if (fraseLoaded) return;
+    fraseLoaded = true;
+    char *text = LoadFileText("assets/data/frases.txt");
+    if (text == NULL) { TextCopy(frases[0], "Bienvenido a V.E.I.N. Speedcore"); fraseCount = 1; return; }
+    fraseCount = 0;
+    char *line = strtok(text, "\n");
+    while (line != NULL && fraseCount < 20) {
+        while (*line == ' ' || *line == '\r') line++;
+        if (strlen(line) > 2) { TextCopy(frases[fraseCount], line); fraseCount++; }
+        line = strtok(NULL, "\n");
+    }
+    UnloadFileText(text);
+    if (fraseCount == 0) { TextCopy(frases[0], "Bienvenido a V.E.I.N. Speedcore"); fraseCount = 1; }
+    fraseIdx = GetRandomValue(0, fraseCount - 1);
+}
+
+void UpdateLogoState(GameState *state, float dt) {
+    logoTimer += dt;
+    if (logoTimer >= 3.0f || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)) *state = GAME_STATE_MENU;
+}
+
+void DrawLogoState(void) {
+    DrawText("V.E.I.N. INTRO", 280, 260, 32, RAYWHITE);
+}
+
+void UpdateMenuState(GameState *state, Car *playerCar) {
+    LoadFrases();
+    if (quickRaceOpen) { submenuSlide += GetFrameTime()*6.0f; if (submenuSlide > 1.0f) submenuSlide = 1.0f; }
+    else { submenuSlide -= GetFrameTime()*6.0f; if (submenuSlide < 0.0f) submenuSlide = 0.0f; }
+
+    if (showExitConfirm) {
+        if (IsKeyPressed(KEY_ENTER)) { CloseWindow(); exit(0); }
+        if (IsKeyPressed(KEY_ESCAPE)) showExitConfirm = false;
+        return;
+    }
+    if (quickRaceOpen) {
+        if (IsMenuUpPressed() || IsMenuDownPressed()) quickRaceSelection = (quickRaceSelection+1)%2;
+        if (IsMenuConfirmPressed()) { quickRaceOpen = false; *state = GAME_STATE_QUICK_RACE; }
+        if (IsKeyPressed(KEY_ESCAPE)) quickRaceOpen = false;
+        return;
+    }
+    if (IsKeyPressed(KEY_ESCAPE)) { showExitConfirm = true; return; }
+    if (IsMenuDownPressed()) currentMainLine = (currentMainLine+1) % MAIN_MENU_COUNT;
+    if (IsMenuUpPressed())   currentMainLine = (currentMainLine-1+MAIN_MENU_COUNT) % MAIN_MENU_COUNT;
+    if (IsMenuConfirmPressed()) {
+        fraseIdx = GetRandomValue(0, fraseCount-1);
+        switch (currentMainLine) {
+            case MAIN_MENU_CAREER:
+                InitCarFromJSON(playerCar, GetSelectedCarFile());
+                { CarTuning* t = GetPlayerTuning(); LoadCarTuning(t, GetSelectedCarName()); ResetNitro(t); playerCar->tuning = t; ApplyTuningToCar(playerCar, t); }
+                *state = GAME_STATE_DIALOGUE; break;
+            case MAIN_MENU_QUICK_RACE: quickRaceOpen = true; quickRaceSelection = 0; break;
+            case MAIN_MENU_GARAGE: *state = GAME_STATE_GARAGE; break;
+            case MAIN_MENU_EXTRAS: *state = GAME_STATE_EXTRAS; break;
+            case MAIN_MENU_OPTIONS: *state = GAME_STATE_OPTIONS; break;
+        }
+    }
+}
+
+void DrawMenuState(void) {
+    UIDrawMenuBackground();
+    float s = UIGetScale();
+    int sw = GetScreenWidth(), sh = GetScreenHeight();
+    float pulse = UIGetPulse(), time = (float)GetTime();
+
+    const char* cinta = ">>> V.E.I.N. >>> SPEEDCORE >>> ";
+    int textW = MeasureText(cinta, (int)(18*s));
+    float offset = fmodf(time * 80.0f, textW);
+    DrawRectangle(0, 6, sw, (int)(24*s), RED);
+    for (float x = -textW + offset; x < sw + textW; x += textW)
+        DrawText(cinta, (int)x, 10, (int)(18*s), BLACK);
+
+    Color tc = {(unsigned char)(220+pulse*35), (unsigned char)(40+pulse*30), (unsigned char)(40+pulse*20), 255};
+    DrawText("V.E.I.N.", sw/2 - MeasureText("V.E.I.N.", (int)(48*s))/2, (int)(45*s), (int)(48*s), tc);
+    DrawText("SPEEDCORE", sw/2 - MeasureText("SPEEDCORE", (int)(36*s))/2, (int)(95*s), (int)(36*s), GOLD);
+
+    int fraseFont = (int)(13*s);
+    int fraseW = MeasureText(frases[fraseIdx], fraseFont) + (int)(24*s);
+    if (fraseW < 200) fraseW = 200;
+    int fraseX = sw/2 - fraseW/2, fraseY = (int)(142*s), fraseH = (int)(28*s);
+    DrawRectangle(fraseX, fraseY, fraseW, fraseH, Fade(BLACK, 0.5f));
+    DrawRectangleLines(fraseX, fraseY, fraseW, fraseH, Fade(RED, 0.4f));
+    DrawText(frases[fraseIdx], fraseX + (int)(12*s), fraseY + (int)(8*s), fraseFont, Fade(WHITE, 0.85f));
+
+    int panelW = (int)(500*s), panelH = (int)(280*s);
+    int panelX = (sw-panelW)/2, panelY = (int)(185*s);
+    DrawRectangle(panelX, panelY, panelW, panelH, Fade(BLACK, 0.55f));
+    DrawRectangleLines(panelX, panelY, panelW, panelH, RED);
+
+    const char* labels[] = {"MODO CARRERA","CARRERA RAPIDA","MIS COCHES","EXTRAS","OPCIONES"};
+    const char* descs[] = {"Campana narrativa y eventos","Carrera aleatoria o personalizada","Gestiona tu flota y tuning","Estadisticas, codigos, creditos","Video, audio, controles"};
+    int startY = panelY + (int)(20*s);
+    for (int i = 0; i < MAIN_MENU_COUNT; i++) {
+        int y = startY + i * (int)(50*s);
+        bool sel = (i == currentMainLine);
+        if (sel) {
+            DrawRectangle(panelX+10, y-5, panelW-20, (int)(40*s), Fade(RED, 0.25f+pulse*0.15f));
+            DrawRectangleLines(panelX+10, y-5, panelW-20, (int)(40*s), RED);
+            int arrowOff = (int)(sinf(time*6.0f)*3.0f);
+            DrawText(">>", panelX+20+arrowOff, y, (int)(24*s), GOLD);
+        }
+        Color c = sel ? RAYWHITE : LIGHTGRAY;
+        DrawText(labels[i], panelX+(int)(55*s), y, (int)(22*s), c);
+        DrawText(descs[i], panelX+(int)(55*s), y+(int)(20*s), (int)(11*s), Fade(GRAY, 0.7f));
+    }
+
+    if (submenuSlide > 0.01f) {
+        int subW = (int)(230*s), subH = (int)(90*s);
+        int subX = panelX + panelW + 5 + (int)((1.0f-submenuSlide)*50);
+        int subY = startY + (int)(50*s);
+        DrawRectangle(subX, subY, subW, subH, Fade(BLACK, 0.85f));
+        DrawRectangleLines(subX, subY, subW, subH, RED);
+        const char* qr[] = {"Carrera Aleatoria","Carrera Personalizada"};
+        for (int i = 0; i < 2; i++) {
+            int yy = subY + (int)(8*s) + i*(int)(35*s);
+            if (i == quickRaceSelection) DrawRectangle(subX+4, yy-2, subW-8, (int)(28*s), Fade(RED, 0.3f));
+            DrawText(qr[i], subX+(int)(14*s), yy, (int)(15*s), (i==quickRaceSelection)?GOLD:LIGHTGRAY);
+        }
+    }
+
+    if (showExitConfirm) {
+        DrawRectangle(0, 0, sw, sh, Fade(BLACK, 0.75f));
+        int bw = (int)(350*s), bh = (int)(130*s), bx = (sw-bw)/2, by = (sh-bh)/2;
+        DrawRectangle(bx, by, bw, bh, (Color){25,25,35,255});
+        DrawRectangleLines(bx, by, bw, bh, RED);
+        DrawText("SALIR DEL JUEGO", bx+bw/2-(int)(80*s), by+(int)(20*s), (int)(18*s), GOLD);
+        DrawText("Se perdera el progreso no guardado.", bx+bw/2-(int)(130*s), by+(int)(50*s), (int)(13*s), LIGHTGRAY);
+        DrawText("[ENTER] Salir    [ESC] Cancelar", bx+bw/2-(int)(120*s), by+(int)(85*s), (int)(13*s), LIME);
+    }
+
+    UIDrawFooter("[FLECHAS] Navegar    [ENTER] Seleccionar    [ESC] Salir");
+}
+
+void UpdateDialogueState(GameState *state) {
+    if (IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ENTER)) *state = GAME_STATE_GAMEPLAY;
+}
+
+void DrawDialogueState(void) {
+    float s = UIGetScale();
+    UIDrawBackground();
+    DrawRectangle(50, 420, 700, (int)(140*s), Fade(DARKGRAY, 0.85f));
+    DrawRectangleLines(50, 420, 700, (int)(140*s), RED);
+    DrawText("NARRADOR:", 70, 440, (int)(18*s), GOLD);
+    DrawText("El motor ruge en ralentí. Presiona ESPACIO.", 70, 480, (int)(16*s), WHITE);
+}
+
+void UpdateExtrasState(GameState *state) { if (IsKeyPressed(KEY_ESCAPE)) *state = GAME_STATE_MENU; }
+
+void DrawExtrasState(void) {
+    float s = UIGetScale();
+    UIDrawOptionsBackground();
+    UIDrawTitle("EXTRAS", "Estadisticas, codigos y mas", 28, 14);
+    DrawText("ESTADISTICAS (proximamente)", 100, (int)(200*s), (int)(22*s), LIGHTGRAY);
+    DrawText("INGRESAR CODIGO (proximamente)", 100, (int)(260*s), (int)(22*s), LIGHTGRAY);
+    DrawText("CREDITOS (proximamente)", 100, (int)(320*s), (int)(22*s), LIGHTGRAY);
+    UIDrawFooter("[ESC] Volver");
+}
+
+void UpdateQuickRaceState(GameState *state) {
+    if (IsKeyPressed(KEY_ESCAPE)) *state = GAME_STATE_MENU;
+    if (IsKeyPressed(KEY_ENTER)) *state = GAME_STATE_GAMEPLAY;
+}
+
+void DrawQuickRaceState(void) {
+    float s = UIGetScale();
+    UIDrawOptionsBackground();
+    UIDrawTitle("CARRERA RAPIDA", "Selecciona tipo de carrera", 28, 14);
+    DrawText("ALEATORIA (proximamente)", 100, (int)(200*s), (int)(22*s), GOLD);
+    DrawText("PERSONALIZADA (proximamente)", 100, (int)(260*s), (int)(22*s), LIGHTGRAY);
+    UIDrawFooter("[ENTER] Seleccionar    [ESC] Volver");
+}
+
+RUTA: /home/ansmoun/Vein/src/ui/options.c
+LÍNEAS: 202
+CONTENIDO:
+#include "options.h"
+#include "input.h"
+#include "raylib.h"
+#include "ui_core.h"
+#include "config.h"
+#include <stddef.h>
+#include <string.h>
+#include <stdio.h>
+
+typedef enum { OPT_SCREEN_MAIN, OPT_SCREEN_GRAPHICS, OPT_SCREEN_CONTROLS } OptionsScreen;
+static OptionsScreen currentScreen = OPT_SCREEN_MAIN;
+typedef enum { MAIN_GRAPHICS, MAIN_CONTROLS, MAIN_BACK, MAIN_COUNT } MainOption;
+typedef enum { GFX_RESOLUTION, GFX_FULLSCREEN, GFX_VSYNC, GFX_FPSCAP, GFX_UISCALE, GFX_BACK, GFX_COUNT } GraphicsOption;
+typedef enum { CTRL_ACCEL, CTRL_BRAKE, CTRL_LEFT, CTRL_RIGHT, CTRL_HANDBRAKE, CTRL_NITRO, CTRL_BACK, CTRL_COUNT } ControlsOption;
+
+static int mainLine = MAIN_GRAPHICS, gfxLine = GFX_RESOLUTION, ctrlLine = CTRL_ACCEL;
+static bool isWaitingForKey = false;
+static GameConfig currentConfig;
+static bool configLoaded = false;
+
+static void EnsureConfigLoaded(void) { if (!configLoaded) { LoadConfig(&currentConfig); configLoaded = true; } }
+static void SaveCurrentConfig(void) { SaveConfig(&currentConfig); }
+
+void UpdateOptionsMenu(GameState *state) {
+    EnsureConfigLoaded();
+    if (isWaitingForKey) {
+        int pressedKey = GetKeyPressed();
+        if (IsKeyPressed(KEY_ESCAPE)) { isWaitingForKey = false; return; }
+        if (pressedKey != 0 && pressedKey != KEY_ENTER) {
+            GameAction a = (GameAction)(ctrlLine - CTRL_ACCEL);
+            switch (a) {
+                case INPUT_ACCELERATE: currentConfig.keyAccelerate = pressedKey; break;
+                case INPUT_BRAKE: currentConfig.keyBrake = pressedKey; break;
+                case INPUT_LEFT: currentConfig.keyLeft = pressedKey; break;
+                case INPUT_RIGHT: currentConfig.keyRight = pressedKey; break;
+                case INPUT_HANDBRAKE: currentConfig.keyHandbrake = pressedKey; break;
+                case INPUT_NITRO: currentConfig.keyNitro = pressedKey; break;
+                default: break;
+            }
+            SetActionKey(a, pressedKey); SaveCurrentConfig(); isWaitingForKey = false;
+        }
+        return;
+    }
+    if (IsKeyPressed(KEY_ESCAPE)) {
+        if (currentScreen == OPT_SCREEN_MAIN) *state = GAME_STATE_MENU;
+        else currentScreen = OPT_SCREEN_MAIN;
+        return;
+    }
+    switch (currentScreen) {
+        case OPT_SCREEN_MAIN:
+            if (IsMenuDownPressed()) mainLine = (mainLine+1)%MAIN_COUNT;
+            if (IsMenuUpPressed()) mainLine = (mainLine-1+MAIN_COUNT)%MAIN_COUNT;
+            if (IsMenuConfirmPressed()) {
+                switch (mainLine) {
+                    case MAIN_GRAPHICS: currentScreen = OPT_SCREEN_GRAPHICS; gfxLine = GFX_RESOLUTION; break;
+                    case MAIN_CONTROLS: currentScreen = OPT_SCREEN_CONTROLS; ctrlLine = CTRL_ACCEL; break;
+                    case MAIN_BACK: *state = GAME_STATE_MENU; break;
+                }
+            }
+            break;
+        case OPT_SCREEN_GRAPHICS:
+            if (IsMenuDownPressed()) gfxLine = (gfxLine+1)%GFX_COUNT;
+            if (IsMenuUpPressed()) gfxLine = (gfxLine-1+GFX_COUNT)%GFX_COUNT;
+            switch (gfxLine) {
+                case GFX_RESOLUTION: {
+                    int nw=640,nh=480;
+                    if (IsMenuRightPressed()) {
+                        if (currentConfig.screenWidth==640) {nw=800;nh=600;}
+                        else if (currentConfig.screenWidth==800) {nw=1024;nh=768;}
+                        else if (currentConfig.screenWidth==1024) {nw=1280;nh=720;}
+                        else if (currentConfig.screenWidth==1280&&currentConfig.screenHeight==720) {nw=1280;nh=1024;}
+                        currentConfig.screenWidth=nw; currentConfig.screenHeight=nh; SetWindowSize(nw,nh); SaveCurrentConfig();
+                    }
+                    if (IsMenuLeftPressed()) {
+                        if (currentConfig.screenWidth==1280&&currentConfig.screenHeight==1024) {nw=1280;nh=720;}
+                        else if (currentConfig.screenWidth==1280) {nw=1024;nh=768;}
+                        else if (currentConfig.screenWidth==1024) {nw=800;nh=600;}
+                        else if (currentConfig.screenWidth==800) {nw=640;nh=480;}
+                        else {nw=1280;nh=1024;}
+                        currentConfig.screenWidth=nw; currentConfig.screenHeight=nh; SetWindowSize(nw,nh); SaveCurrentConfig();
+                    }
+                    break;
+                }
+                case GFX_FULLSCREEN:
+                    if (IsMenuLeftPressed()||IsMenuRightPressed()||IsMenuConfirmPressed())
+                        { currentConfig.fullscreen=!currentConfig.fullscreen; ToggleFullscreen(); SaveCurrentConfig(); }
+                    break;
+                case GFX_VSYNC:
+                    if (IsMenuLeftPressed()||IsMenuRightPressed()||IsMenuConfirmPressed()) {
+                        currentConfig.vsync=!currentConfig.vsync;
+                        if (currentConfig.vsync) SetWindowState(FLAG_VSYNC_HINT); else ClearWindowState(FLAG_VSYNC_HINT);
+                        SaveCurrentConfig();
+                    }
+                    break;
+                case GFX_FPSCAP: {
+                    int caps[]={30,60,85,120,240,500,0};
+                    if (IsMenuRightPressed()) {
+                        int idx=0; for (int i=0;i<7;i++) if (caps[i]==currentConfig.fpsCap) {idx=(i+1)%7; break;}
+                        currentConfig.fpsCap=caps[idx]; SetTargetFPS(currentConfig.fpsCap); SaveCurrentConfig();
+                    }
+                    if (IsMenuLeftPressed()) {
+                        int idx=0; for (int i=0;i<7;i++) if (caps[i]==currentConfig.fpsCap) {idx=(i-1+7)%7; break;}
+                        currentConfig.fpsCap=caps[idx]; SetTargetFPS(currentConfig.fpsCap); SaveCurrentConfig();
+                    }
+                    break;
+                }
+                case GFX_UISCALE:
+                    if (IsMenuRightPressed()) {
+                        currentConfig.uiScale += 5;
+                        if (currentConfig.uiScale > 150) currentConfig.uiScale = 150;
+                        UI_SetScale(currentConfig.uiScale / 100.0f);
+                        SaveCurrentConfig();
+                    }
+                    if (IsMenuLeftPressed()) {
+                        currentConfig.uiScale -= 5;
+                        if (currentConfig.uiScale < 50) currentConfig.uiScale = 50;
+                        UI_SetScale(currentConfig.uiScale / 100.0f);
+                        SaveCurrentConfig();
+                    }
+                    break;
+                case GFX_BACK:
+                    if (IsMenuConfirmPressed()) currentScreen = OPT_SCREEN_MAIN;
+                    break;
+            }
+            break;
+        case OPT_SCREEN_CONTROLS:
+            if (IsMenuDownPressed()) ctrlLine = (ctrlLine+1)%CTRL_COUNT;
+            if (IsMenuUpPressed()) ctrlLine = (ctrlLine-1+CTRL_COUNT)%CTRL_COUNT;
+            if (ctrlLine>=CTRL_ACCEL && ctrlLine<=CTRL_NITRO) { if (IsMenuConfirmPressed()) isWaitingForKey = true; }
+            else if (ctrlLine==CTRL_BACK) { if (IsMenuConfirmPressed()) currentScreen = OPT_SCREEN_MAIN; }
+            break;
+    }
+}
+
+static void DrawMainOptions(void) {
+    float s = UIGetScale();
+    const char* labels[] = {"GRAFICOS","CONTROLES","VOLVER AL MENU"};
+    const char* descs[] = {"Resolucion, FPS, pantalla completa, V-Sync","Mapeo de teclas de conduccion","Regresa al menu principal"};
+    for (int i = 0; i < MAIN_COUNT; i++) {
+        int y = (int)(120*s) + i * (int)(70*s);
+        if (i == mainLine) {
+            DrawRectangle(30, y-8, GetScreenWidth()-60, (int)(60*s), Fade(RED, 0.25f));
+            DrawRectangleLines(30, y-8, GetScreenWidth()-60, (int)(60*s), RED);
+            DrawText(">>", 45, y+5, (int)(28*s), GOLD);
+        }
+        DrawText(labels[i], 90, y, (int)(28*s), (i==mainLine)?RAYWHITE:LIGHTGRAY);
+        DrawText(descs[i], 90, y+(int)(28*s), (int)(12*s), Fade(GRAY, 0.8f));
+    }
+}
+
+static void DrawGraphicsOptions(void) {
+    EnsureConfigLoaded();
+    float s = UIGetScale();
+    char resText[32], fpsText[32], uiScaleText[32];
+    snprintf(resText, sizeof(resText), "%dx%d", currentConfig.screenWidth, currentConfig.screenHeight);
+    snprintf(fpsText, sizeof(fpsText), currentConfig.fpsCap==0 ? "SIN LIMITE" : "%d FPS", currentConfig.fpsCap);
+    snprintf(uiScaleText, sizeof(uiScaleText), "%d%%", currentConfig.uiScale);
+    const char* labels[] = {"Resolucion:","Pantalla Completa:","V-Sync:","Limite de FPS:","Tamano de interfaz:","VOLVER"};
+    const char* values[] = {resText, currentConfig.fullscreen?"SI":"NO", currentConfig.vsync?"ACTIVO":"DESACTIVO", fpsText, uiScaleText, NULL};
+    for (int i = 0; i < GFX_COUNT; i++) {
+        int y = (int)(120*s) + i * (int)(45*s);
+        bool sel = (i==gfxLine), back = (i==GFX_BACK);
+        if (sel) { DrawRectangle(30, y-4, GetScreenWidth()-60, (int)(30*s), Fade(RED,0.20f)); DrawText(">", 45, y, (int)(20*s), GOLD); }
+        DrawText(labels[i], 70, y, (int)(18*s), sel?(back?GOLD:RAYWHITE):LIGHTGRAY);
+        if (values[i]) {
+            int vx = GetScreenWidth()-50-MeasureText(values[i], (int)(18*s));
+            DrawText(TextFormat("< %s >", values[i]), vx-10, y, (int)(18*s), sel?GOLD:LIGHTGRAY);
+        }
+    }
+}
+
+static void DrawControlsOptions(void) {
+    EnsureConfigLoaded();
+    float s = UIGetScale();
+    const char* labels[] = {"Acelerar:","Frenar / Reversa:","Girar Izquierda:","Girar Derecha:","Freno de Mano:","Nitro (NOS):","VOLVER"};
+    int keys[] = {currentConfig.keyAccelerate, currentConfig.keyBrake, currentConfig.keyLeft, currentConfig.keyRight, currentConfig.keyHandbrake, currentConfig.keyNitro, 0};
+    for (int i = 0; i < CTRL_COUNT; i++) {
+        int y = (int)(120*s) + i * (int)(48*s);
+        bool sel = (i==ctrlLine), back = (i==CTRL_BACK), map = (i>=CTRL_ACCEL && i<=CTRL_NITRO);
+        if (sel) { DrawRectangle(30, y-4, GetScreenWidth()-60, (int)(30*s), Fade(RED,0.20f)); DrawText(">", 45, y, (int)(20*s), GOLD); }
+        Color tc = sel ? (back?GOLD:RAYWHITE) : LIGHTGRAY;
+        if (sel && isWaitingForKey && map) tc = RED;
+        DrawText(labels[i], 70, y, (int)(18*s), tc);
+        if (map) {
+            const char* dk = GetKeyNameStr(keys[i]);
+            if (sel && isWaitingForKey) dk = "PULSA UNA TECLA...";
+            int vx = GetScreenWidth()-50-MeasureText(dk, (int)(18*s));
+            DrawText(TextFormat("[ %s ]", dk), vx-10, y, (int)(18*s), tc);
+        }
+    }
+}
+
+void DrawOptionsMenu(void) {
+    UIDrawOptionsBackground();
+    switch (currentScreen) {
+        case OPT_SCREEN_MAIN: UIDrawTitle("OPCIONES", "Configuracion general del juego", 28, 14); DrawMainOptions(); break;
+        case OPT_SCREEN_GRAPHICS: UIDrawTitle("GRAFICOS", "Configuracion de video y rendimiento", 28, 14); DrawGraphicsOptions(); break;
+        case OPT_SCREEN_CONTROLS: UIDrawTitle("CONTROLES", "Mapeo de teclas de conduccion", 28, 14); DrawControlsOptions(); break;
+    }
+    if (isWaitingForKey) UIDrawFooter("[ PULSA UNA TECLA... ]  |  [ESC] Cancelar");
+    else UIDrawFooter("[FLECHAS] Navegar    [ENTER] Modificar    [ESC] Volver");
+}
+
+RUTA: /home/ansmoun/Vein/src/ui/tuning_menu.c
+LÍNEAS: 508
+CONTENIDO:
+#include "tuning_menu.h"
+#include "raylib.h"
+#include "input.h"
+#include "ui_core.h"
+#include "garage.h"
+#include <string.h>
+#include <stdio.h>
+#include <math.h>
+
+// ============================================================
+// PANTALLAS INTERNAS
+// ============================================================
+typedef enum {
+    SCREEN_HOME,
+    SCREEN_CATEGORIES,
+    SCREEN_PARTS_LIST,
+    SCREEN_DETAIL,
+} TuningScreen;
+
+static TuningScreen currentScreen = SCREEN_HOME;
+static int homeSelection = 0;
+static int categorySelection = 0;
+static int partSelection = 0;
+static PartCategory selectedCategory = PART_CATEGORY_ENGINE;
+static int selectedPartId = 0;
+static bool showConfirm = false;
+
+static const Part* partsList[20];
+static int partsCount = 0;
+
+// ============================================================
+// UTILIDADES
+// ============================================================
+static void LoadPartsForCategory(PartCategory cat) {
+    selectedCategory = cat;
+    partsCount = GetPartsByCategory(cat, partsList, 20);
+    partSelection = 0;
+    if (partsCount > 0) selectedPartId = partsList[0]->id;
+}
+
+// ============================================================
+// INICIALIZACIÓN
+// ============================================================
+void InitTuningMenu(void) {
+    currentScreen = SCREEN_HOME;
+    homeSelection = 0;
+    categorySelection = 0;
+    partSelection = 0;
+    selectedPartId = 0;
+    showConfirm = false;
+    partsCount = 0;
+}
+
+// ============================================================
+// UPDATE
+// ============================================================
+void UpdateTuningMenu(GameState *state, Car *playerCar) {
+    if (playerCar == NULL || playerCar->tuning == NULL) return;
+
+    // Overlay de confirmación
+    if (showConfirm) {
+        if (IsKeyPressed(KEY_ENTER)) {
+            showConfirm = false;
+            SetPartInstalled(playerCar->tuning, selectedCategory, selectedPartId);
+            ApplyTuningToCar(playerCar, playerCar->tuning);
+            LoadPartsForCategory(selectedCategory);
+            currentScreen = SCREEN_PARTS_LIST;
+        }
+        if (IsKeyPressed(KEY_ESCAPE)) {
+            showConfirm = false;
+        }
+        return;
+    }
+
+    // ESC para volver
+    if (IsKeyPressed(KEY_ESCAPE)) {
+        switch (currentScreen) {
+            case SCREEN_HOME:       *state = GAME_STATE_GARAGE; break;
+            case SCREEN_CATEGORIES: currentScreen = SCREEN_HOME; break;
+            case SCREEN_PARTS_LIST: currentScreen = SCREEN_CATEGORIES; break;
+            case SCREEN_DETAIL:     currentScreen = SCREEN_PARTS_LIST; break;
+        }
+        return;
+    }
+
+    // Navegación según pantalla
+    switch (currentScreen) {
+        case SCREEN_HOME:
+            if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) 
+                homeSelection = (homeSelection + 1) % 5;
+            if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W))   
+                homeSelection = (homeSelection - 1 + 5) % 5;
+            if (IsKeyPressed(KEY_ENTER) && homeSelection == 0) {
+                currentScreen = SCREEN_CATEGORIES;
+                categorySelection = 0;
+            }
+            break;
+
+        case SCREEN_CATEGORIES:
+            if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) 
+                categorySelection = (categorySelection + 1) % 8;
+            if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W))   
+                categorySelection = (categorySelection - 1 + 8) % 8;
+            if (IsKeyPressed(KEY_ENTER)) {
+                LoadPartsForCategory((PartCategory)categorySelection);
+                currentScreen = SCREEN_PARTS_LIST;
+            }
+            break;
+
+        case SCREEN_PARTS_LIST:
+            if (partsCount == 0) break;
+            if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) 
+                partSelection = (partSelection + 1) % partsCount;
+            if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W))   
+                partSelection = (partSelection - 1 + partsCount) % partsCount;
+            if (partSelection >= 0 && partSelection < partsCount) {
+                selectedPartId = partsList[partSelection]->id;
+            }
+            if (IsKeyPressed(KEY_ENTER)) {
+                currentScreen = SCREEN_DETAIL;
+            }
+            break;
+
+        case SCREEN_DETAIL:
+            if (IsKeyPressed(KEY_ENTER)) {
+                int equippedId = GetInstalledPartId(playerCar->tuning, selectedCategory);
+                if (equippedId == selectedPartId) {
+                    currentScreen = SCREEN_PARTS_LIST;
+                } else {
+                    showConfirm = true;
+                }
+            }
+            break;
+    }
+}
+
+// ============================================================
+// DRAW: HOME
+// ============================================================
+static void DrawHome(const Car *playerCar) {
+    int sw = GetScreenWidth();
+    int sh = GetScreenHeight();
+    int cx = sw / 2;
+    int y = 90;
+
+    const char* carName = GetSelectedCarName();
+    DrawText(carName, cx - MeasureText(carName, 16)/2, y, 16, GOLD);
+    y += 28;
+
+    DrawText("TUNING - Centro de Mando", cx - MeasureText("TUNING - Centro de Mando", 22)/2, y, 22, GOLD);
+    y += 40;
+
+    DrawText(TextFormat("Velocidad Max: %.0f km/h", playerCar->maxSpeed * 3.6f), cx - 120, y, 14, LIGHTGRAY);
+    y += 18;
+    DrawText(TextFormat("Aceleracion: %.1f", playerCar->acceleration), cx - 120, y, 14, LIGHTGRAY);
+    y += 18;
+    DrawText(TextFormat("Frenado: %.1f", playerCar->braking), cx - 120, y, 14, LIGHTGRAY);
+    y += 18;
+    DrawText(TextFormat("Manejo: %.1f", playerCar->turnSpeed), cx - 120, y, 14, LIGHTGRAY);
+    y += 18;
+    DrawText(TextFormat("Peso: %.0f kg", playerCar->weight), cx - 120, y, 14, LIGHTGRAY);
+    y += 30;
+
+    const char* labels[] = {
+        "PIEZAS",
+        "VISUALES (proximo)",
+        "REGLAJES (proximo)",
+        "REPARACIONES (proximo)",
+        "PRESETS (proximo)"
+    };
+
+    for (int i = 0; i < 5; i++) {
+        bool sel = (i == homeSelection);
+        bool avail = (i == 0);
+
+        if (sel) {
+            DrawRectangle(cx - 160, y - 4, 320, 30, Fade(RED, 0.25f));
+            DrawRectangleLines(cx - 160, y - 4, 320, 30, RED);
+        }
+
+        Color c = avail ? (sel ? RAYWHITE : LIGHTGRAY) : DARKGRAY;
+        DrawText(labels[i], cx - MeasureText(labels[i], 18)/2, y, 18, c);
+        y += 38;
+    }
+
+    DrawText("Saldo: $5,200", 20, sh - 60, 14, GOLD);
+}
+
+// ============================================================
+// DRAW: CATEGORÍAS
+// ============================================================
+static void DrawCategories(const Car *playerCar) {
+    int sw = GetScreenWidth();
+    int sh = GetScreenHeight();
+    int cx = sw / 2;
+    int y = 90;
+
+    DrawText("PIEZAS - Categorias", cx - MeasureText("PIEZAS - Categorias", 22)/2, y, 22, GOLD);
+    y += 40;
+
+    const char* catNames[] = {
+        "MOTOR", "TURBO", "TRANSMISION", "SUSPENSION",
+        "NEUMATICOS", "FRENOS", "ECU", "NITRO"
+    };
+
+    for (int i = 0; i < 8; i++) {
+        bool sel = (i == categorySelection);
+        int equippedId = 0;
+        if (playerCar->tuning != NULL) {
+            equippedId = GetInstalledPartId(playerCar->tuning, (PartCategory)i);
+        }
+        const Part* eq = GetPartById(equippedId);
+        const char* eqName = (eq != NULL) ? eq->name : "Stock";
+
+        if (sel) {
+            DrawRectangle(cx - 200, y - 4, 400, 28, Fade(RED, 0.25f));
+            DrawRectangleLines(cx - 200, y - 4, 400, 28, RED);
+        }
+
+        Color nameC = sel ? RAYWHITE : LIGHTGRAY;
+        Color partC = (equippedId > 0) ? GOLD : Fade(LIGHTGRAY, 0.6f);
+
+        DrawText(catNames[i], cx - 180, y, 15, nameC);
+        DrawText(eqName, cx + 20, y, 13, partC);
+        y += 34;
+    }
+
+    DrawText("Saldo: $5,200", 20, sh - 60, 14, GOLD);
+}
+
+// ============================================================
+// DRAW: LISTA DE PIEZAS (REDISEÑADA)
+// ============================================================
+static void DrawPartsList(const Car *playerCar) {
+    int sw = GetScreenWidth();
+    int sh = GetScreenHeight();
+    int leftW = (int)(sw * 0.30f);
+    int rightX = leftW + 20;
+    int rightW = sw - rightX - 20;
+    int startY = 60;
+    int bottomY = sh - 70;
+
+    // Panel izquierdo: info del coche
+    UIPanel leftPanel = { {10, startY, leftW, bottomY - startY}, Fade(BLACK, 0.6f), RED, 1.0f };
+    UIDrawPanel(leftPanel);
+
+    const char* carName = GetSelectedCarName();
+    int lx = 20, ly = startY + 10;
+    DrawText("VEHICULO", lx, ly, 14, GOLD); ly += 20;
+    DrawText(carName, lx, ly, 13, LIGHTGRAY); ly += 18;
+
+    // Stats base
+    DrawText("Stats base:", lx, ly, 12, GOLD); ly += 16;
+    DrawText(TextFormat("Vel: %.0f km/h", playerCar->maxSpeed * 3.6f), lx, ly, 12, LIGHTGRAY); ly += 14;
+    DrawText(TextFormat("Acl: %.1f", playerCar->acceleration), lx, ly, 12, LIGHTGRAY); ly += 14;
+    DrawText(TextFormat("Frn: %.1f", playerCar->braking), lx, ly, 12, LIGHTGRAY); ly += 14;
+    DrawText(TextFormat("Man: %.1f", playerCar->turnSpeed), lx, ly, 12, LIGHTGRAY); ly += 18;
+
+    // Efectos de la pieza seleccionada
+    const Part* selPart = GetPartById(selectedPartId);
+    if (selPart != NULL) {
+        DrawText("Efectos:", lx, ly, 12, GOLD); ly += 16;
+        char effects[128] = "";
+        switch (selectedCategory) {
+            case PART_CATEGORY_ENGINE:
+                if (selPart->accelMultiplier != 1.0f) sprintf(effects, "Acel %+.0f%%", (selPart->accelMultiplier-1)*100);
+                if (selPart->maxSpeedMultiplier != 1.0f) {
+                    char tmp[32]; sprintf(tmp, " VelMax %+.0f%%", (selPart->maxSpeedMultiplier-1)*100); strcat(effects, tmp);
+                }
+                break;
+            case PART_CATEGORY_TURBO:
+                if (selPart->accelMultiplier != 1.0f) sprintf(effects, "Acel %+.0f%%", (selPart->accelMultiplier-1)*100);
+                if (selPart->maxSpeedMultiplier != 1.0f) {
+                    char tmp[32]; sprintf(tmp, " VelMax %+.0f%%", (selPart->maxSpeedMultiplier-1)*100); strcat(effects, tmp);
+                }
+                if (selPart->turboLag > 0) {
+                    char tmp[32]; sprintf(tmp, " Lag %.2fs", selPart->turboLag); strcat(effects, tmp);
+                }
+                break;
+            case PART_CATEGORY_SUSPENSION:
+                if (selPart->handlingMultiplier != 1.0f) sprintf(effects, "Manejo %+.0f%%", (selPart->handlingMultiplier-1)*100);
+                if (selPart->gripMultiplier != 1.0f) {
+                    char tmp[32]; sprintf(tmp, " Agarre %+.0f%%", (selPart->gripMultiplier-1)*100); strcat(effects, tmp);
+                }
+                break;
+            case PART_CATEGORY_TRANSMISSION:
+                if (selPart->handlingMultiplier != 1.0f) sprintf(effects, "Manejo %+.0f%%", (selPart->handlingMultiplier-1)*100);
+                break;
+            case PART_CATEGORY_TIRES:
+                if (selPart->gripMultiplier != 1.0f) sprintf(effects, "Agarre %+.0f%%", (selPart->gripMultiplier-1)*100);
+                break;
+            case PART_CATEGORY_BRAKES:
+                if (selPart->brakingMultiplier != 1.0f) sprintf(effects, "Frenado %+.0f%%", (selPart->brakingMultiplier-1)*100);
+                break;
+            case PART_CATEGORY_ECU:
+                if (selPart->accelMultiplier != 1.0f) sprintf(effects, "Acel %+.0f%%", (selPart->accelMultiplier-1)*100);
+                if (selPart->maxSpeedMultiplier != 1.0f) {
+                    char tmp[32]; sprintf(tmp, " VelMax %+.0f%%", (selPart->maxSpeedMultiplier-1)*100); strcat(effects, tmp);
+                }
+                break;
+            case PART_CATEGORY_NITRO:
+                if (selPart->nitroBoost > 1.0f) sprintf(effects, "Potencia +%.0f%%", (selPart->nitroBoost-1)*100);
+                if (selPart->nitroDuration > 0) {
+                    char tmp[32]; sprintf(tmp, " %.1fs", selPart->nitroDuration); strcat(effects, tmp);
+                }
+                break;
+            default: break;
+        }
+        DrawText(effects, lx, ly, 11, LIME); ly += 14;
+    }
+
+    // Panel derecho: tabla de piezas
+    UIPanel rightPanel = { {rightX, startY, rightW, bottomY - startY}, Fade(BLACK, 0.6f), RED, 1.0f };
+    UIDrawPanel(rightPanel);
+
+    const char* catTitle = GetPartCategoryName(selectedCategory);
+    int rx = rightX + 15, ry = startY + 10;
+    DrawText(TextFormat("%s DISPONIBLES", catTitle), rx, ry, 18, GOLD); ry += 28;
+
+    // Cabecera
+    DrawText("Nombre", rx, ry, 12, LIGHTGRAY);
+    DrawText("Precio", rx + 190, ry, 12, LIGHTGRAY);
+    DrawText("Peso", rx + 270, ry, 12, LIGHTGRAY);
+    DrawText("Efectos", rx + 330, ry, 12, LIGHTGRAY);
+    ry += 16;
+    DrawLine(rx, ry, rx + rightW - 30, ry, Fade(WHITE, 0.2f));
+    ry += 6;
+
+    for (int i = 0; i < partsCount; i++) {
+        bool sel = (i == partSelection);
+        const Part* p = partsList[i];
+        int equippedId = GetInstalledPartId(playerCar->tuning, selectedCategory);
+        bool isEq = (p->id == equippedId);
+
+        if (sel) {
+            DrawRectangle(rx - 4, ry - 2, rightW - 20, 20, Fade(RED, 0.25f));
+        }
+
+        Color c = sel ? RAYWHITE : LIGHTGRAY;
+        if (isEq) c = GOLD;
+
+        DrawText(p->name, rx, ry, 13, c);
+        DrawText(TextFormat("$%.0f", p->price), rx + 190, ry, 12, c);
+        DrawText(TextFormat("%+.0f kg", p->weight), rx + 270, ry, 12, c);
+
+        // Efectos relevantes (misma lógica que arriba pero resumida)
+        char fx[64] = "";
+        switch (selectedCategory) {
+            case PART_CATEGORY_ENGINE:
+            case PART_CATEGORY_TURBO:
+            case PART_CATEGORY_ECU:
+                if (p->accelMultiplier != 1.0f) sprintf(fx, "Acl%+.0f%%", (p->accelMultiplier-1)*100);
+                if (p->maxSpeedMultiplier != 1.0f) {
+                    char t[16]; sprintf(t, " Vel%+.0f%%", (p->maxSpeedMultiplier-1)*100); strcat(fx, t);
+                }
+                if (selectedCategory == PART_CATEGORY_TURBO && p->turboLag > 0) {
+                    char t[16]; sprintf(t, " L%.2f", p->turboLag); strcat(fx, t);
+                }
+                break;
+            case PART_CATEGORY_SUSPENSION:
+                if (p->handlingMultiplier != 1.0f) sprintf(fx, "Man%+.0f%%", (p->handlingMultiplier-1)*100);
+                if (p->gripMultiplier != 1.0f) {
+                    char t[16]; sprintf(t, " Gri%+.0f%%", (p->gripMultiplier-1)*100); strcat(fx, t);
+                }
+                break;
+            case PART_CATEGORY_TRANSMISSION:
+                if (p->handlingMultiplier != 1.0f) sprintf(fx, "Man%+.0f%%", (p->handlingMultiplier-1)*100);
+                break;
+            case PART_CATEGORY_TIRES:
+                if (p->gripMultiplier != 1.0f) sprintf(fx, "Gri%+.0f%%", (p->gripMultiplier-1)*100);
+                break;
+            case PART_CATEGORY_BRAKES:
+                if (p->brakingMultiplier != 1.0f) sprintf(fx, "Fre%+.0f%%", (p->brakingMultiplier-1)*100);
+                break;
+            case PART_CATEGORY_NITRO:
+                if (p->nitroBoost > 1.0f) sprintf(fx, "Pot%+.0f%%", (p->nitroBoost-1)*100);
+                if (p->nitroDuration > 0) {
+                    char t[16]; sprintf(t, " %.1fs", p->nitroDuration); strcat(fx, t);
+                }
+                break;
+            default: break;
+        }
+        DrawText(fx, rx + 330, ry, 12, c);
+        ry += 20;
+    }
+
+    DrawText("Saldo: $5,200", 20, sh - 60, 14, GOLD);
+}
+
+// ============================================================
+// DRAW: DETALLE
+// ============================================================
+static void DrawDetail(const Car *playerCar) {
+    int sw = GetScreenWidth();
+    int sh = GetScreenHeight();
+    int cx = sw / 2;
+
+    const Part* part = GetPartById(selectedPartId);
+    if (part == NULL) {
+        DrawText("ERROR: Pieza no encontrada", cx - 100, sh/2, 18, RED);
+        return;
+    }
+
+    int pw = 500, ph = 350, px = (sw - pw) / 2, py = 60;
+    DrawRectangle(px, py, pw, ph, Fade(BLACK, 0.80f));
+    DrawRectangleLines(px, py, pw, ph, RED);
+
+    int dx = px + 20, dy = py + 16;
+    DrawText(part->name, dx, dy, 22, GOLD); dy += 28;
+    DrawText(TextFormat("Precio: $%.0f", part->price), dx, dy, 15, LIGHTGRAY); dy += 20;
+    DrawText(TextFormat("Peso: %+.0f kg", part->weight), dx, dy, 14, (part->weight > 0) ? RED : GREEN); dy += 24;
+
+    DrawText("EFECTOS:", dx, dy, 13, GOLD); dy += 18;
+
+    if (part->accelMultiplier != 1.0f) {
+        int pct = (int)((part->accelMultiplier - 1.0f) * 100);
+        DrawText(TextFormat("Aceleracion: %+d%%", pct), dx + 10, dy, 13, pct >= 0 ? GREEN : RED); dy += 16;
+    }
+    if (part->maxSpeedMultiplier != 1.0f) {
+        int pct = (int)((part->maxSpeedMultiplier - 1.0f) * 100);
+        DrawText(TextFormat("Velocidad Max: %+d%%", pct), dx + 10, dy, 13, pct >= 0 ? GREEN : RED); dy += 16;
+    }
+    if (part->brakingMultiplier != 1.0f) {
+        int pct = (int)((part->brakingMultiplier - 1.0f) * 100);
+        DrawText(TextFormat("Frenado: %+d%%", pct), dx + 10, dy, 13, pct >= 0 ? GREEN : RED); dy += 16;
+    }
+    if (part->handlingMultiplier != 1.0f) {
+        int pct = (int)((part->handlingMultiplier - 1.0f) * 100);
+        DrawText(TextFormat("Manejo: %+d%%", pct), dx + 10, dy, 13, pct >= 0 ? GREEN : RED); dy += 16;
+    }
+    if (part->gripMultiplier != 1.0f) {
+        int pct = (int)((part->gripMultiplier - 1.0f) * 100);
+        DrawText(TextFormat("Agarre: %+d%%", pct), dx + 10, dy, 13, pct >= 0 ? GREEN : RED); dy += 16;
+    }
+    if (part->turboLag > 0.0f) {
+        DrawText(TextFormat("Turbo Lag: %.2fs", part->turboLag), dx + 10, dy, 13, RED); dy += 16;
+    }
+    if (part->nitroDuration > 0.0f) {
+        DrawText(TextFormat("Nitro Duracion: %.1fs", part->nitroDuration), dx + 10, dy, 13, LIME); dy += 16;
+    }
+
+    dy += 10;
+    DrawText(part->description, dx, dy, 11, Fade(WHITE, 0.75f));
+
+    int equippedId = GetInstalledPartId(playerCar->tuning, selectedCategory);
+    int btnY = py + ph - 32;
+    if (equippedId == selectedPartId) {
+        DrawText("[YA EQUIPADA] - Presiona ENTER para volver", dx, btnY, 13, GOLD);
+    } else if (part->price == 0) {
+        DrawText("[ENTER] Equipar (gratis)    [ESC] Volver", dx, btnY, 13, LIME);
+    } else {
+        DrawText("[ENTER] Comprar y equipar    [ESC] Volver", dx, btnY, 13, LIME);
+    }
+}
+
+// ============================================================
+// DRAW: CONFIRMACIÓN
+// ============================================================
+static void DrawConfirm(void) {
+    int sw = GetScreenWidth(), sh = GetScreenHeight();
+    DrawRectangle(0, 0, sw, sh, Fade(BLACK, 0.7f));
+
+    int bw = 380, bh = 220;
+    int bx = (sw - bw) / 2, by = (sh - bh) / 2;
+
+    DrawRectangle(bx, by, bw, bh, (Color){25, 25, 35, 255});
+    DrawRectangleLines(bx, by, bw, bh, RED);
+
+    const Part* part = GetPartById(selectedPartId);
+    if (part == NULL) return;
+
+    int cx = bx + 18, cy = by + 16;
+    DrawText("CONFIRMAR COMPRA", cx, cy, 18, GOLD); cy += 28;
+    DrawText(part->name, cx, cy, 15, RAYWHITE); cy += 22;
+    DrawText(TextFormat("Precio: $%.0f", part->price), cx, cy, 14, LIGHTGRAY); cy += 20;
+    DrawText(TextFormat("Tu saldo: $5,200"), cx, cy, 14, LIGHTGRAY); cy += 18;
+    DrawText(TextFormat("Saldo final: $%.0f", 5200.0f - part->price), cx, cy, 14,
+             (5200.0f - part->price >= 0) ? GREEN : RED); cy += 24;
+    DrawText("[ENTER] CONFIRMAR    [ESC] CANCELAR", cx, cy, 13, LIME);
+}
+
+// ============================================================
+// DRAW PRINCIPAL
+// ============================================================
+void DrawTuningMenu(const Car *playerCar) {
+    UIDrawOptionsBackground();
+
+    const char* cintaText = ">>> TUNING >>> ";
+    float time = (float)GetTime();
+    int textW = MeasureText(cintaText, 20);
+    float offset = fmodf(time * 80.0f, textW);
+
+    DrawRectangle(0, 6, GetScreenWidth(), 26, RED);
+    for (float x = -textW + offset; x < GetScreenWidth() + textW; x += textW) {
+        DrawText(cintaText, (int)x, 10, 20, BLACK);
+    }
+
+    switch (currentScreen) {
+        case SCREEN_HOME:       DrawHome(playerCar); break;
+        case SCREEN_CATEGORIES: DrawCategories(playerCar); break;
+        case SCREEN_PARTS_LIST: DrawPartsList(playerCar); break;
+        case SCREEN_DETAIL:     DrawDetail(playerCar); break;
+    }
+
+    if (showConfirm) DrawConfirm();
+
+    UIDrawFooter("[↑/↓] Navegar    [ENTER] Aceptar    [ESC] Volver");
+}
+
+RUTA: /home/ansmoun/Vein/src/ui/ui_core.c
+LÍNEAS: 137
+CONTENIDO:
+#include "ui_core.h"
+#include "config.h"
+#include <stddef.h>
+#include <math.h>
+
+static float currentScale = 1.0f;
+
+void UI_SetScale(float scale) {
+    currentScale = scale;
+}
+
+float UIGetScale(void) {
+    return currentScale;
+}
+
+float UIGetPulse(void) {
+    float time = (float)GetTime();
+    return (sinf(time * 2.0f) + 1.0f) * 0.5f;
+}
+
+void UIDrawBackground(void) {
+    float s = UIGetScale();
+    int bands = 20;
+    int bandHeight = GetScreenHeight() / bands;
+    for (int i = 0; i < bands; i++) {
+        float t = (float)i / (float)bands;
+        unsigned char r = (unsigned char)(15 + t * 25);
+        unsigned char g = (unsigned char)(5 + t * 10);
+        unsigned char b = (unsigned char)(35 + t * 45);
+        DrawRectangle(0, i * bandHeight, GetScreenWidth(), bandHeight + 1, (Color){r, g, b, 255});
+    }
+    for (int i = 0; i < 5; i++) {
+        int y = 100 + i * 90;
+        DrawLine(50, y, GetScreenWidth() - 50, y, Fade(RED, 0.15f));
+    }
+    DrawTriangle((Vector2){10, 10}, (Vector2){50, 10}, (Vector2){10, 50}, Fade(RED, 0.6f));
+    DrawTriangle((Vector2){GetScreenWidth() - 10, GetScreenHeight() - 60},
+                 (Vector2){GetScreenWidth() - 50, GetScreenHeight() - 60},
+                 (Vector2){GetScreenWidth() - 10, GetScreenHeight() - 100}, Fade(RED, 0.6f));
+}
+
+void UIDrawOptionsBackground(void) {
+    float time = (float)GetTime();
+    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), (Color){20, 20, 30, 255});
+    float scrollSpeed = 15.0f;
+    float offset = fmodf(time * scrollSpeed, 40.0f);
+    for (float x = -40.0f + offset; x < GetScreenWidth() + 40.0f; x += 40.0f)
+        DrawLineEx((Vector2){x, 0}, (Vector2){x, (float)GetScreenHeight()}, 1.0f, Fade(WHITE, 0.04f));
+    for (float y = -40.0f + offset; y < GetScreenHeight() + 40.0f; y += 40.0f)
+        DrawLineEx((Vector2){0, y}, (Vector2){(float)GetScreenWidth(), y}, 1.0f, Fade(WHITE, 0.04f));
+}
+
+void UIDrawMenuBackground(void) {
+    float time = (float)GetTime();
+    int bands = 20, bandHeight = GetScreenHeight() / bands;
+    for (int i = 0; i < bands; i++) {
+        float t = (float)i / (float)bands;
+        DrawRectangle(0, i * bandHeight, GetScreenWidth(), bandHeight + 1,
+            (Color){(unsigned char)(15+t*25), (unsigned char)(5+t*10), (unsigned char)(35+t*45), 255});
+    }
+    float offset = fmodf(time * 30.0f, 80.0f);
+    for (float d = -GetScreenHeight(); d < GetScreenWidth() + GetScreenHeight(); d += 40.0f) {
+        float x1 = d - GetScreenHeight() + offset, y1 = 0.0f;
+        float x2 = d + offset, y2 = (float)GetScreenHeight();
+        if (x2 >= 0 && x1 <= GetScreenWidth()) DrawLineEx((Vector2){x1,y1}, (Vector2){x2,y2}, 1.0f, Fade(WHITE, 0.04f));
+    }
+    for (float d = -GetScreenHeight(); d < GetScreenWidth() + GetScreenHeight(); d += 40.0f) {
+        float x1 = d + offset, y1 = 0.0f;
+        float x2 = d - GetScreenHeight() + offset, y2 = (float)GetScreenHeight();
+        if (x2 >= 0 && x1 <= GetScreenWidth()) DrawLineEx((Vector2){x1,y1}, (Vector2){x2,y2}, 1.0f, Fade(WHITE, 0.04f));
+    }
+}
+
+void UIDrawGarageBackground(void) {
+    float time = (float)GetTime();
+    int bands = 20, bandHeight = GetScreenHeight() / bands;
+    for (int i = 0; i < bands; i++) {
+        float t = (float)i / (float)bands;
+        DrawRectangle(0, i * bandHeight, GetScreenWidth(), bandHeight + 1,
+            (Color){(unsigned char)(25+t*15), (unsigned char)(5+t*5), (unsigned char)(45+t*25), 255});
+    }
+    for (int i = 0; i < 8; i++) DrawLine(40, 60+i*75, GetScreenWidth()-40, 60+i*75, Fade(RED, 0.08f));
+    int bannerY = 8, bannerH = 28;
+    DrawRectangle(0, bannerY, GetScreenWidth(), bannerH, RED);
+    const char* txt = ">>> GARAJE >>> ";
+    int textW = MeasureText(txt, 22);
+    float offset = fmodf(time * 100.0f, textW);
+    for (float x = -textW + offset; x < GetScreenWidth() + textW; x += textW)
+        DrawText(txt, (int)x, bannerY + 4, 22, BLACK);
+}
+
+void UIDrawPanel(UIPanel panel) {
+    DrawRectangle(panel.bounds.x, panel.bounds.y, panel.bounds.width, panel.bounds.height, panel.fillColor);
+    DrawRectangleLines(panel.bounds.x, panel.bounds.y, panel.bounds.width, panel.bounds.height, panel.borderColor);
+    DrawRectangleLines(panel.bounds.x+2, panel.bounds.y+2, panel.bounds.width-4, panel.bounds.height-4, Fade(panel.borderColor, 0.3f));
+}
+
+void UIDrawTitle(const char* mainTitle, const char* subtitle, int titleFontSize, int subtitleFontSize) {
+    float s = UIGetScale();
+    float pulse = UIGetPulse();
+    DrawText(mainTitle, 34, 24, (int)(titleFontSize*s), BLACK);
+    Color tc = {(unsigned char)(220+pulse*35), (unsigned char)(40+pulse*30), (unsigned char)(40+pulse*20), 255};
+    DrawText(mainTitle, 30, 20, (int)(titleFontSize*s), tc);
+    if (subtitle && subtitleFontSize > 0)
+        DrawText(subtitle, 30, 20 + (int)(titleFontSize*s) + 8, (int)(subtitleFontSize*s), LIGHTGRAY);
+}
+
+void UIDrawFooter(const char* helpText) {
+    float s = UIGetScale();
+    DrawRectangle(0, GetScreenHeight() - (int)(50*s), GetScreenWidth(), (int)(50*s), Fade(BLACK, 0.85f));
+    DrawLine(0, GetScreenHeight() - (int)(50*s), GetScreenWidth(), GetScreenHeight() - (int)(50*s), RED);
+    if (helpText)
+        DrawText(helpText, 30, GetScreenHeight() - (int)(32*s), (int)(13*s), LIGHTGRAY);
+}
+
+void UIDrawOptionList(UIOption* options, int count, int selectedIndex, Rectangle area) {
+    float s = UIGetScale();
+    float pulse = UIGetPulse();
+    float time = (float)GetTime();
+    UIPanel panel = { area, Fade(BLACK, 0.60f), RED, 1.0f };
+    UIDrawPanel(panel);
+    int startY = area.y + (int)(30*s);
+    int spacing = (int)(55*s);
+    for (int i = 0; i < count; i++) {
+        int optY = startY + i * spacing;
+        if (i == selectedIndex) {
+            DrawRectangle(area.x + 10, optY - 5, area.width - 20, (int)(40*s), Fade(RED, 0.25f + pulse*0.15f));
+            DrawRectangleLines(area.x + 10, optY - 5, area.width - 20, (int)(40*s), RED);
+            int arrowOff = (int)(sinf(time * 6.0f) * 3.0f);
+            DrawText(">>", area.x + 20 + arrowOff, optY, (int)(28*s), GOLD);
+        }
+        Color tc = (i == selectedIndex) ? RAYWHITE : LIGHTGRAY;
+        DrawText(options[i].label, area.x + (int)(60*s), optY, (int)(24*s), tc);
+        if (options[i].description)
+            DrawText(options[i].description, area.x + (int)(60*s), optY + (int)(22*s), (int)(11*s), Fade(GRAY, 0.7f));
+    }
+}

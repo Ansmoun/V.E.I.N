@@ -1,0 +1,661 @@
+=== GAMEPLAY ===
+
+--- camera.c ---
+#include "camera.h"
+#include "raymath.h"
+#include <math.h>
+#include <stddef.h>
+
+void UpdateGameplayCamera(Camera3D *camera, const Car *playerCar, float dt) {
+    if (!camera || !playerCar) return;
+
+    float absSpeed = fabsf(playerCar->speed);
+    float speedFactor = Clamp(absSpeed / fmaxf(playerCar->maxSpeed, 1.0f), 0, 1);
+
+    // ── DIRECCIÓN: persigue la velocidad, no el morro ──
+    float speedAngle = atan2f(playerCar->velocityX, playerCar->velocityZ);
+    float carAngle = playerCar->rotation * DEG2RAD;
+    
+    // En drift, la cámara se queda mirando hacia donde va el coche
+    float driftMix = fabsf(playerCar->visualSlipAngle) / 35.0f;
+    if (driftMix > 1.0f) driftMix = 1.0f;
+    float lookAngle = speedAngle * driftMix + carAngle * (1.0f - driftMix);
+
+    float distance = 5.0f;
+    float height = 2.0f;
+
+    Vector3 targetCamPos = {
+        playerCar->position.x - sinf(lookAngle) * distance,
+        playerCar->position.y + height,
+        playerCar->position.z - cosf(lookAngle) * distance
+    };
+
+    // Spring
+    float lag = Lerp(8.0f, 4.0f, speedFactor);
+    camera->position.x = Lerp(camera->position.x, targetCamPos.x, lag*dt);
+    camera->position.y = Lerp(camera->position.y, targetCamPos.y, lag*dt);
+    camera->position.z = Lerp(camera->position.z, targetCamPos.z, lag*dt);
+
+    // Target
+    float lookAhead = 4.0f + speedFactor * 4.0f;
+    camera->target.x = playerCar->position.x + sinf(lookAngle) * lookAhead;
+    camera->target.y = playerCar->position.y + 0.5f;
+    camera->target.z = playerCar->position.z + cosf(lookAngle) * lookAhead;
+
+    // Shake (solo >80% velocidad)
+    if (speedFactor > 0.8f) {
+        float shake = (speedFactor-0.8f) * 0.03f;
+        float t = (float)GetTime();
+        camera->position.x += sinf(t*20.0f) * shake;
+        camera->position.y += cosf(t*30.0f) * shake;
+    }
+
+    // Up vector
+    camera->up = (Vector3){0, 1, 0};
+
+    // FOV
+    camera->fovy = Lerp(60.0f, 80.0f, speedFactor);
+}
+
+--- car.c ---
+#include "car.h"
+#include "cJSON.h"
+#include "raylib.h"
+#include "raymath.h"
+#include "input.h"
+#include "tuning.h"
+#include "parts.h"
+#include <math.h>
+#include <string.h>
+
+static void ParseCarJSON(Car *car, cJSON *json) {
+    cJSON *item;
+    if ((item = cJSON_GetObjectItem(json, "driveType"))) {
+        if (cJSON_IsString(item)) {
+            if (strcmp(item->valuestring, "FWD") == 0) car->driveType = DRIVE_FWD;
+            else if (strcmp(item->valuestring, "RWD") == 0) car->driveType = DRIVE_RWD;
+            else if (strcmp(item->valuestring, "AWD") == 0) car->driveType = DRIVE_AWD;
+        }
+    }
+    if ((item = cJSON_GetObjectItem(json, "id"))) { if (cJSON_IsString(item)) TextCopy(car->carId, item->valuestring); }
+    if ((item = cJSON_GetObjectItem(json, "weight"))) car->weight = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "maxSpeed"))) car->maxSpeed = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "acceleration"))) car->acceleration = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "braking"))) car->braking = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "turnSpeed"))) car->turnSpeed = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "friction"))) car->friction = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "driftFactor"))) car->driftFactor = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "steeringSpeed"))) car->steeringSpeed = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "maxRpm"))) car->maxRpm = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "gearMaxSpeeds"))) {
+        if (cJSON_IsArray(item)) { int s = cJSON_GetArraySize(item); for (int i=0; i<s && i<5; i++) { cJSON *g = cJSON_GetArrayItem(item,i); if (g && cJSON_IsNumber(g)) car->gearMaxSpeeds[i] = (float)g->valuedouble; } }
+    }
+    if ((item = cJSON_GetObjectItem(json, "gearMultipliers"))) {
+        if (cJSON_IsArray(item)) { int s = cJSON_GetArraySize(item); for (int i=0; i<s && i<5; i++) { cJSON *g = cJSON_GetArrayItem(item,i); if (g && cJSON_IsNumber(g)) car->gearMultipliers[i] = (float)g->valuedouble; } }
+    }
+    if ((item = cJSON_GetObjectItem(json, "shiftUpDelay"))) car->shiftUpDelay = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "shiftDownDelay"))) car->shiftDownDelay = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "rpmIdle"))) car->rpmIdle = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "rpmIdleAccel"))) car->rpmIdleAccel = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "pitchAccel"))) car->pitchAccel = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "pitchBrake"))) car->pitchBrake = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "pitchSpeed"))) car->pitchSpeed = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "rollSpeed"))) car->rollSpeed = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "bodyRollIntensity"))) car->bodyRollIntensity = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "gForceMultiplier"))) car->gForceMultiplier = (float)item->valuedouble;
+    if ((item = cJSON_GetObjectItem(json, "maxRoll"))) car->maxRoll = (float)item->valuedouble;
+}
+
+void InitCarFromJSON(Car *car, const char *filename) {
+    memset(car, 0, sizeof(Car));
+    car->position = (Vector3){0, 1, 0};
+    car->isGrounded = true;
+    car->driveType = DRIVE_RWD;
+    car->tuning = NULL;
+    car->steeringSpeed = 10.0f;
+    car->friction = 4.0f;
+    car->driftFactor = 0.3f;
+    car->shiftUpDelay = 0.4f;
+    car->shiftDownDelay = 0.2f;
+    car->rpmIdle = 1000;
+    car->rpmIdleAccel = 1500;
+
+    char *baseText = LoadFileText("assets/data/cars/base_car.json");
+    if (baseText) { cJSON *j = cJSON_Parse(baseText); if (j) { ParseCarJSON(car, j); cJSON_Delete(j); } UnloadFileText(baseText); }
+    char *jsonText = LoadFileText(filename);
+    if (!jsonText) return;
+    cJSON *json = cJSON_Parse(jsonText);
+    if (!json) { UnloadFileText(jsonText); return; }
+    ParseCarJSON(car, json);
+    cJSON_Delete(json);
+    UnloadFileText(jsonText);
+}
+
+void UpdateCarDriving(Car *car, float dt) {
+    if (!car || !car->isGrounded) return;
+
+    // ── INPUT ─────────────────────────────────────────────
+    float rawTurn = 0;
+    if (IsActionDown(INPUT_LEFT))  rawTurn = 1.0f;
+    if (IsActionDown(INPUT_RIGHT)) rawTurn = -1.0f;
+    bool accel = IsActionDown(INPUT_ACCELERATE);
+    bool brake = IsActionDown(INPUT_BRAKE);
+    bool handbrake = IsActionDown(INPUT_HANDBRAKE);
+
+    float absSpeed = fabsf(car->speed);
+    float speedFactor = Clamp(absSpeed / fmaxf(car->maxSpeed, 1.0f), 0, 1);
+
+    // Steering suave
+    car->filteredSteering = Lerp(car->filteredSteering, rawTurn, car->steeringSpeed * dt);
+    float turnInput = car->filteredSteering;
+
+    // ── MOTOR ─────────────────────────────────────────────
+    float engineForce = 0;
+    if (accel) {
+        float gearMult = car->gearMultipliers[car->currentGear];
+        float torqueCurve = 1.0f;
+        float rpmPct = Clamp(car->rpm / car->maxRpm, 0, 1);
+        if (rpmPct < 0.3f) torqueCurve = 0.7f + rpmPct;
+        else if (rpmPct > 0.85f) torqueCurve = 1.0f - (rpmPct-0.85f)*2.0f;
+        engineForce = car->acceleration * torqueCurve * gearMult;
+        if (car->tuning && car->tuning->nitroActive && car->tuning->nitroSystemId > 0) {
+            const Part* n = GetPartById(car->tuning->nitroSystemId);
+            if (n && n->nitroBoost > 1.0f) engineForce *= n->nitroBoost;
+        }
+    }
+    if (brake) engineForce = -car->braking * 1.3f;
+
+    // ── VECTORES ──────────────────────────────────────────
+    float rad = car->rotation * DEG2RAD;
+    float fwdX = sinf(rad), fwdZ = cosf(rad);
+    float rightX = cosf(rad), rightZ = -sinf(rad);
+
+    float vFwd = car->velocityX*fwdX + car->velocityZ*fwdZ;
+    float vLat = car->velocityX*rightX + car->velocityZ*rightZ;
+
+    vFwd += engineForce * dt;
+
+    // ── AGARRE ────────────────────────────────────────────
+    float grip = car->friction;
+
+    // El grip se reduce con la velocidad (más derrape a alta velocidad)
+    float speedGripReduction = 1.0f - speedFactor * 0.3f;
+    grip *= speedGripReduction;
+
+    // Freno de mano: grip casi 0
+    if (handbrake) {
+        grip *= 0.1f;
+        car->angularVelocity += turnInput * 8.0f * dt;
+    }
+
+    // Tracción: AWD tiene más grip, RWD menos
+    if (car->driveType == DRIVE_AWD) grip *= 1.5f;
+    else if (car->driveType == DRIVE_FWD) grip *= 1.2f;
+
+    // Derrape controlado: si el coche derrapa, no pierde TODO el control
+    float slipAngle = atan2f(vLat, fabsf(vFwd)+0.1f);
+    if (fabsf(slipAngle) > 0.3f && !handbrake) {
+        grip *= (1.0f - car->driftFactor);  // driftFactor bajo = mantiene más grip
+    }
+
+    // Fuerza lateral que corrige el derrape
+    float lateralForce = -sinf(slipAngle) * grip;
+    vLat += lateralForce * dt;
+
+    // Fricción lateral (reduce vLat)
+    vLat *= (1.0f - 3.0f * dt);
+
+    // Freno motor
+    if (!accel && !brake) {
+        vFwd *= (1.0f - 0.5f * dt);
+    }
+
+    // ── ROTACIÓN ──────────────────────────────────────────
+    float turnPower = turnInput * car->turnSpeed;
+    
+    // A alta velocidad, gira menos
+    turnPower *= (1.0f - speedFactor * 0.7f);
+    
+    // A baja velocidad, gira normal
+    if (absSpeed < 8.0f) turnPower *= (0.5f + absSpeed/16.0f);
+
+    float targetAngVel = turnPower * 3.0f;
+    
+    // Si está derrapando (vLat alta), la inercia lateral también rota el coche
+    targetAngVel += vLat * 0.4f;
+
+    car->angularVelocity = Lerp(car->angularVelocity, targetAngVel, 10.0f * dt);
+    car->rotation += car->angularVelocity * dt;
+
+    // ── VELOCIDAD FINAL ───────────────────────────────────
+    car->velocityX = fwdX*vFwd + rightX*vLat;
+    car->velocityZ = fwdZ*vFwd + rightZ*vLat;
+    car->speed = sqrtf(car->velocityX*car->velocityX + car->velocityZ*car->velocityZ);
+    if (vFwd < 0) car->speed = -car->speed;
+
+    car->visualSlipAngle = Lerp(car->visualSlipAngle, slipAngle*RAD2DEG, 15.0f*dt);
+    car->driftMomentum = (fabsf(slipAngle) > 0.3f && absSpeed > 8.0f) ? 
+        fminf(car->driftMomentum+dt*2.0f, 1) : fmaxf(car->driftMomentum-dt*3.0f, 0);
+
+    car->position.x += car->velocityX * dt;
+    car->position.z += car->velocityZ * dt;
+
+    // ── VISUAL ────────────────────────────────────────────
+    float targetPitch = 0;
+    if (accel) targetPitch = -car->pitchAccel * speedFactor;
+    if (brake && car->speed > 0.5f) targetPitch = car->pitchBrake * speedFactor;
+    car->pitch = Lerp(car->pitch, targetPitch, car->pitchSpeed*dt);
+
+    float lateralG = vLat / car->gForceMultiplier;
+    float targetRoll = Clamp((-lateralG - turnInput*speedFactor*0.5f) * car->bodyRollIntensity, -car->maxRoll, car->maxRoll);
+    car->roll = Lerp(car->roll, targetRoll, car->rollSpeed*dt);
+
+    // ── RPM Y CAMBIOS ─────────────────────────────────────
+    if (car->currentGear >= 0 && car->currentGear < 5) {
+        float gs = car->gearMaxSpeeds[car->currentGear];
+        if (gs > 0.1f) {
+            car->rpm = Clamp((absSpeed/gs)*car->maxRpm, car->rpmIdle, car->maxRpm);
+            if (accel && absSpeed < 1.0f) car->rpm = fmaxf(car->rpm, car->rpmIdleAccel);
+        }
+    }
+    car->shiftTimer -= dt;
+    if (car->shiftTimer <= 0) {
+        float rpmPct = car->rpm/car->maxRpm;
+        if (car->currentGear < 4 && rpmPct > 0.88f) { car->currentGear++; car->shiftTimer = car->shiftUpDelay; }
+        else if (car->currentGear > 0 && rpmPct < 0.30f && absSpeed > 1.0f) { car->currentGear--; car->shiftTimer = car->shiftDownDelay; }
+    }
+
+    // Límite velocidad máxima
+    if (absSpeed > car->maxSpeed) {
+        float scale = car->maxSpeed/absSpeed;
+        car->velocityX *= scale; car->velocityZ *= scale;
+        car->speed = (car->speed>0)?car->maxSpeed:-car->maxSpeed;
+    }
+    if (car->speed < -8.0f) car->speed = -8.0f;
+}
+
+--- gameplay.c ---
+#include "gameplay.h"
+#include "raylib.h"
+#include "rlgl.h"
+#include "physics.h"
+#include "input.h"
+#include "hud.h"
+#include "track.h"
+#include "tuning.h"
+#include "ui_core.h"   // <-- AÑADE ESTA LÍNEA
+#include <math.h>
+#include <string.h>
+
+void UpdateGameplayState(Car *playerCar, Camera3D *camera, GameState *state, float dt) {
+    // === NITRO: Actualizar estado antes de las físicas ===
+    if (playerCar->tuning != NULL) {
+        if (IsGameplayNitroDown()) {
+            UseNitro(playerCar->tuning, dt);
+        } else {
+            playerCar->tuning->nitroActive = false;
+        }
+    }
+
+    UpdateCarDriving(playerCar, dt);
+    UpdateUniversalPhysics(playerCar, dt);
+    UpdateGameplayCamera(camera, playerCar, dt);
+
+    // === DESGASTE: Actualizar después de las físicas ===
+    if (playerCar->tuning != NULL) {
+        UpdateTuningWear(playerCar->tuning, playerCar, dt);
+    }
+
+    if (IsGameplayExitPressed()) *state = GAME_STATE_MENU;
+}
+
+static void DrawDebugCar(const Car *playerCar) {
+    rlPushMatrix();
+        rlTranslatef(playerCar->position.x, playerCar->position.y, playerCar->position.z);
+        rlRotatef(playerCar->rotation, 0.0f, 1.0f, 0.0f);
+        rlRotatef(playerCar->roll, 0.0f, 0.0f, 1.0f);
+        rlRotatef(playerCar->pitch, 1.0f, 0.0f, 0.0f);
+
+        DrawCube((Vector3){0, 0.35f, 0}, 1.6f, 0.4f, 3.2f, RED);
+        DrawCubeWires((Vector3){0, 0.35f, 0}, 1.6f, 0.4f, 3.2f, MAROON);
+        DrawCube((Vector3){0, 0.7f, -0.5f}, 1.3f, 0.3f, 1.4f, DARKBLUE);
+        DrawCubeWires((Vector3){0, 0.7f, -0.5f}, 1.3f, 0.3f, 1.4f, BLUE);
+        DrawCube((Vector3){0, 0.2f, -1.7f}, 0.4f, 0.15f, 0.3f, ORANGE);
+        DrawCube((Vector3){0, 0.65f, 1.4f}, 1.8f, 0.1f, 0.3f, DARKGRAY);
+
+        float wheelRadius = 0.25f, wheelWidth = 0.2f, wheelY = 0.22f, wheelX = 0.9f;
+        float wf = -1.0f, wr = 1.0f;
+        DrawCylinder((Vector3){-wheelX, wheelY, wf}, wheelRadius, wheelRadius, wheelWidth, 8, DARKGRAY);
+        DrawCylinder((Vector3){ wheelX, wheelY, wf}, wheelRadius, wheelRadius, wheelWidth, 8, DARKGRAY);
+        DrawCylinder((Vector3){-wheelX, wheelY, wr}, wheelRadius, wheelRadius, wheelWidth, 8, DARKGRAY);
+        DrawCylinder((Vector3){ wheelX, wheelY, wr}, wheelRadius, wheelRadius, wheelWidth, 8, DARKGRAY);
+
+        DrawSphere((Vector3){-0.5f, 0.3f, -1.55f}, 0.1f, YELLOW);
+        DrawSphere((Vector3){ 0.5f, 0.3f, -1.55f}, 0.1f, YELLOW);
+        DrawSphere((Vector3){-0.5f, 0.3f, 1.55f}, 0.1f, RED);
+        DrawSphere((Vector3){ 0.5f, 0.3f, 1.55f}, 0.1f, RED);
+    rlPopMatrix();
+
+    float absSlip = fabsf(playerCar->visualSlipAngle);
+    if (absSlip > 3.0f) {
+        float gripModifier = 0.4f;
+        if (playerCar->driveType == DRIVE_AWD) gripModifier = 0.70f;
+        if (playerCar->driveType == DRIVE_FWD) gripModifier = 0.20f;
+
+        float moveAngle = (playerCar->rotation * DEG2RAD) +
+                          (playerCar->visualSlipAngle * DEG2RAD * (1.0f - gripModifier));
+
+        Vector3 moveDir = { sinf(moveAngle), 0.35f, cosf(moveAngle) };
+        float slipLen = 2.0f + absSlip * 0.1f;
+        Vector3 startPos = { playerCar->position.x, playerCar->position.y + 0.35f, playerCar->position.z };
+        Vector3 endPos = { startPos.x + moveDir.x * slipLen, startPos.y, startPos.z + moveDir.z * slipLen };
+
+        Color slipColor = YELLOW;
+        if (absSlip > 15.0f) slipColor = ORANGE;
+        if (absSlip > 30.0f) slipColor = RED;
+
+        DrawLine3D(startPos, endPos, slipColor);
+        DrawSphere(endPos, 0.15f, slipColor);
+    }
+
+    float noseAngle = playerCar->rotation * DEG2RAD;
+    Vector3 noseDir = { sinf(noseAngle), 0.35f, cosf(noseAngle) };
+    Vector3 noseStart = { playerCar->position.x, playerCar->position.y + 0.35f, playerCar->position.z };
+    Vector3 noseEnd = { noseStart.x + noseDir.x * 2.5f, noseStart.y, noseStart.z + noseDir.z * 2.5f };
+    DrawLine3D(noseStart, noseEnd, WHITE);
+}
+
+void DrawGameplayState(const Camera3D *camera, const Car *playerCar, const char *carName, bool devMode) {
+    BeginMode3D(*camera);
+        DrawTestTrack();
+        DrawDebugCar(playerCar);
+    EndMode3D();
+
+    DrawText(TextFormat("Auto: %s", carName), 20, 50, 18, WHITE);
+    DrawText(TextFormat("Vel: %.1f km/h", playerCar->speed * 3.6f), 20, 80, 18, GREEN);
+    DrawText("[ESC] Volver al Menu", 20, 110, 14, GRAY);
+
+    DrawCarHUD(playerCar);
+
+    if (devMode) {
+        int panelWidth = 300, panelHeight = 380;
+        int posX = GetScreenWidth() - panelWidth - 10, posY = 10;
+        int font = 12, lineH = 22, y = posY + 15;
+
+        DrawRectangle(posX, posY, panelWidth, panelHeight, Fade(BLACK, 0.80f));
+        DrawRectangleLines(posX, posY, panelWidth, panelHeight, LIME);
+        DrawText("=== TELEMETRIA DEV (F3) ===", posX + 10, y, font, LIME);
+        y += lineH + 4;
+
+        DrawText(TextFormat("Pos: %.1f, %.1f, %.1f", playerCar->position.x, playerCar->position.y, playerCar->position.z), posX + 10, y, font, RAYWHITE);
+        y += lineH;
+        DrawText(TextFormat("Angulo: %.1f | Roll: %.1f | Pitch: %.1f", playerCar->rotation, playerCar->roll, playerCar->pitch), posX + 10, y, font, RAYWHITE);
+        y += lineH + 4;
+
+        DrawLine(posX + 10, y, posX + panelWidth - 10, y, DARKGRAY);
+        y += 6;
+
+        const char *driveStr = (playerCar->driveType == DRIVE_FWD) ? "FWD" : (playerCar->driveType == DRIVE_RWD) ? "RWD" : "AWD";
+        Color driveColor = (playerCar->driveType == DRIVE_RWD) ? ORANGE : (playerCar->driveType == DRIVE_FWD) ? SKYBLUE : GREEN;
+        DrawText(TextFormat("Drive: %s | Peso: %.0f kg", driveStr, playerCar->weight), posX + 10, y, font, driveColor);
+        y += lineH;
+        DrawText(TextFormat("Speed: %.1f u/s (%.0f km/h)", playerCar->speed, fabsf(playerCar->speed) * 3.6f), posX + 10, y, font, RAYWHITE);
+        y += lineH;
+
+        float absSlip = fabsf(playerCar->visualSlipAngle);
+        Color slipColor = RAYWHITE;
+        if (absSlip > 5.0f) slipColor = YELLOW;
+        if (absSlip > 15.0f) slipColor = ORANGE;
+        if (absSlip > 30.0f) slipColor = RED;
+        DrawText(TextFormat("Slip: %+.1f deg", playerCar->visualSlipAngle), posX + 10, y, font, slipColor);
+        y += lineH;
+        DrawText(TextFormat("AngVel: %+.2f | DriftMom: %.2f", playerCar->angularVelocity, playerCar->driftMomentum), posX + 10, y, font, RAYWHITE);
+        y += lineH;
+        DrawText(TextFormat("RPM: %.0f / %.0f (Gear %d)", playerCar->rpm, playerCar->maxRpm, playerCar->currentGear + 1), posX + 10, y, font, LIME);
+        y += lineH;
+		DrawText(TextFormat("ShiftTimer: %.2fs", playerCar->shiftTimer), posX + 10, y, font, RAYWHITE);
+        y += lineH + 4;
+
+        // Info de Nitro en dev mode
+        if (playerCar->tuning != NULL && playerCar->tuning->nitroSystemId > 0) {
+            DrawLine(posX + 10, y, posX + panelWidth - 10, y, DARKGRAY);
+            y += 6;
+            Color nitroColor = playerCar->tuning->nitroActive ? RED : LIME;
+            DrawText(TextFormat("NITRO: %.0f%% [%s]", playerCar->tuning->nitroRemaining, playerCar->tuning->nitroActive ? "ACTIVO" : "OK"), posX + 10, y, font, nitroColor);
+            y += lineH;
+        }
+
+        DrawLine(posX + 10, y, posX + panelWidth - 10, y, DARKGRAY);
+        y += 6;
+
+        char inputStr[128] = "Inputs: ";
+        if (IsActionDown(INPUT_ACCELERATE)) strcat(inputStr, "ACC ");
+        if (IsActionDown(INPUT_BRAKE)) strcat(inputStr, "BRK ");
+        if (IsActionDown(INPUT_HANDBRAKE)) strcat(inputStr, "H-BRAKE ");
+        if (IsActionDown(INPUT_NITRO)) strcat(inputStr, "N2O ");
+        if (IsActionDown(INPUT_LEFT)) strcat(inputStr, "L ");
+        if (IsActionDown(INPUT_RIGHT)) strcat(inputStr, "R ");
+        DrawText(inputStr, posX + 10, y, font, SKYBLUE);
+        y += lineH;
+
+        DrawText(TextFormat("FPS: %d", GetFPS()), posX + 10, y, font, LIME);
+    }
+}
+
+--- physics.c ---
+#include "physics.h"
+#include "car.h"
+#include <stddef.h>
+#include <math.h>
+
+void UpdateUniversalPhysics(struct Car *car, float dt) {
+    if (car == NULL) return;
+
+    if (!car->isGrounded) {
+        float weightModifier = car->weight / 1200.0f;
+        if (weightModifier < 0.75f) weightModifier = 0.75f;
+        if (weightModifier > 1.35f) weightModifier = 1.35f;
+        car->velocityY -= (GRAVITY_CONSTANT * weightModifier) * dt;
+    }
+
+    car->position.y += car->velocityY * dt;
+
+    if (car->position.y <= 0.0f) {
+        car->position.y = 0.0f;
+        if (car->velocityY < -1.5f) {
+            car->velocityY = -car->velocityY * 0.15f;
+            car->isGrounded = false;
+        } else {
+            car->velocityY = 0.0f;
+            car->isGrounded = true;
+        }
+    }
+}
+
+--- track.c ---
+#include "track.h"
+
+typedef struct {
+    Vector3 position;
+    Vector3 size;
+    Color color;
+} TrackElement;
+
+// ¡CORRECCIÓN 1! Ahora son exactamente 18 elementos, no 40.
+#define TRACK_ELEMENT_COUNT 18
+static TrackElement testTrack[TRACK_ELEMENT_COUNT];
+
+// ¡CORRECCIÓN 2! Renombrada a DrawDarkAsphaltGrid para que coincida con la llamada
+// y con líneas blancas sutiles para contrastar contra el suelo DARKGRAY.
+static void DrawDarkAsphaltGrid(void) {
+    for (float x = -50; x <= 50; x += 10) {
+        DrawLine3D((Vector3){x, 0.02f, -50}, (Vector3){x, 0.02f, 150}, Fade(WHITE, 0.15f));
+    }
+    for (float z = -50; z <= 150; z += 10) {
+        DrawLine3D((Vector3){-50, 0.02f, z}, (Vector3){80, 0.02f, z}, Fade(WHITE, 0.15f));
+    }
+}
+
+void InitTestTrack(void) {
+    int i = 0;
+    
+    // === RECTA PRINCIPAL (Z: -30 a 30) ===
+    testTrack[i++] = (TrackElement){ { -8, 1, 0 }, {1, 2, 60}, GRAY };
+    testTrack[i++] = (TrackElement){ {  8, 1, 0 }, {1, 2, 60}, GRAY };
+    
+    // === HORQUILLA CERRADA - ZONA DE DRIFT (Norte, Z=30) ===
+    testTrack[i++] = (TrackElement){ {  0, 1, 30 }, {16, 2, 1}, RED };
+    testTrack[i++] = (TrackElement){ { 10, 1, 38 }, {1, 2, 16}, RED };
+    testTrack[i++] = (TrackElement){ { 20, 1, 46 }, {20, 2, 1}, RED };
+    testTrack[i++] = (TrackElement){ { 30, 1, 38 }, {1, 2, 16}, RED };
+    testTrack[i++] = (TrackElement){ { 30, 1, 20 }, {1, 2, 20}, GRAY };
+    
+    // === RECTA ESTE (Z: 20 a -30) ===
+    testTrack[i++] = (TrackElement){ { 22, 1, -5 }, {1, 2, 50}, GRAY };
+    
+    // === CURVA AMPLIA (Sur, Z=-30) ===
+    testTrack[i++] = (TrackElement){ { 22, 1, -30 }, {16, 2, 1}, DARKGREEN };
+    testTrack[i++] = (TrackElement){ { 12, 1, -38 }, {1, 2, 16}, DARKGREEN };
+    testTrack[i++] = (TrackElement){ {  0, 1, -38 }, {24, 2, 1}, DARKGREEN };
+    
+    // === CIERRE OESTE ===
+    testTrack[i++] = (TrackElement){ { -8, 1, -30 }, {1, 2, 16}, GRAY };
+    
+    // === CONOS EN ZONA DE DRIFT ===
+    testTrack[i++] = (TrackElement){ {  5, 0.5f, 33 }, {0.5f, 1, 0.5f}, YELLOW };
+    testTrack[i++] = (TrackElement){ { 15, 0.5f, 40 }, {0.5f, 1, 0.5f}, YELLOW };
+    testTrack[i++] = (TrackElement){ { 25, 0.5f, 40 }, {0.5f, 1, 0.5f}, YELLOW };
+    
+    // === POSTES KILOMÉTRICOS ===
+    testTrack[i++] = (TrackElement){ { -10, 3, -15 }, {0.5f, 6, 0.5f}, ORANGE };
+    testTrack[i++] = (TrackElement){ { -10, 3,   0 }, {0.5f, 6, 0.5f}, ORANGE };
+    testTrack[i++] = (TrackElement){ { -10, 3,  15 }, {0.5f, 6, 0.5f}, ORANGE };
+}
+
+void DrawTestTrack(void) {
+    // 1. SUELO SÓLIDO DE ASFALTO (Un cubo inmenso que elimina el vacío negro)
+    // Lo bajamos a Y = -0.5 para que la superficie quede justo en Y = 0
+    DrawCube((Vector3){ 20.0f, -0.5f, 50.0f }, 200.0f, 1.0f, 300.0f, (Color){35, 35, 35, 255});
+
+    // 2. Rejilla técnica para flujo óptico (Sobre el asfalto)
+    DrawDarkAsphaltGrid();
+
+    // 3. Muros y elementos (Colores más saturados para contrastar contra el suelo)
+    for (int i = 0; i < TRACK_ELEMENT_COUNT; i++) {
+        Color c = testTrack[i].color;
+        
+        // Aclaramos los colores base para que resalten en la pantalla
+        if (c.r == 128 && c.g == 128 && c.b == 128) c = LIGHTGRAY; // GRAY -> LIGHTGRAY
+        if (c.r == 128 && c.g == 0 && c.b == 0) c = RED;           // MAROON -> RED
+        if (c.r == 0 && c.g == 100 && c.b == 0) c = GREEN;         // DARKGREEN -> GREEN
+
+        DrawCube(testTrack[i].position, testTrack[i].size.x, testTrack[i].size.y, testTrack[i].size.z, c);
+        DrawCubeWires(testTrack[i].position, testTrack[i].size.x, testTrack[i].size.y, testTrack[i].size.z, BLACK);
+    }
+}
+
+--- camera.h ---
+#ifndef CAMERA_H
+#define CAMERA_H
+
+#include "raylib.h"
+#include "car.h"
+
+// Actualiza la posición, objetivo y vector UP de la cámara con físicas suavizadas
+void UpdateGameplayCamera(Camera3D *camera, const Car *playerCar, float dt);
+
+#endif
+
+--- car.h ---
+#ifndef CAR_H
+#define CAR_H
+
+#include "raylib.h"
+
+struct CarTuning;
+
+typedef enum { DRIVE_FWD, DRIVE_RWD, DRIVE_AWD } DriveType;
+
+typedef struct Car {
+    Vector3 position;
+    float rotation;
+    float speed;
+    float velocityX, velocityZ, velocityY;
+    bool isGrounded;
+    float pitch, roll;
+
+    // Stats base
+    float weight, maxSpeed, acceleration, braking;
+    float turnSpeed;
+    float friction;          // Agarre general
+    float driftFactor;       // 0=no derrapa, 1=derrapa fácil
+    float maxRpm;
+    float gearMaxSpeeds[5];
+    float gearMultipliers[5];
+    int currentGear;
+    float rpm;
+    float shiftTimer, shiftUpDelay, shiftDownDelay;
+    float rpmIdle, rpmIdleAccel;
+
+    // Control
+    float filteredSteering;
+    float steeringSpeed;     // Qué tan rápido gira el volante
+    float angularVelocity;
+    float visualSlipAngle;
+    float driftMomentum;
+
+    // Visual
+    float pitchAccel, pitchBrake, pitchSpeed, rollSpeed;
+    float bodyRollIntensity, gForceMultiplier, maxRoll;
+
+    DriveType driveType;
+    char carId[64];
+    struct CarTuning* tuning;
+} Car;
+
+void InitCarFromJSON(Car *car, const char *filename);
+void UpdateCarDriving(Car *car, float dt);
+
+#endif
+
+--- gameplay.h ---
+#ifndef GAMEPLAY_H
+#define GAMEPLAY_H
+
+#include "common.h"
+#include "car.h"
+#include "camera.h"
+
+void UpdateGameplayState(Car *playerCar, Camera3D *camera, GameState *state, float dt);
+void DrawGameplayState(const Camera3D *camera, const Car *playerCar, const char *carName, bool devMode);
+
+#endif
+
+--- physics.h ---
+#ifndef PHYSICS_H
+#define PHYSICS_H
+
+// Declaración adelantada para evitar acoplamiento circular de cabeceras
+struct Car;
+
+// Constante global de gravedad para el entorno
+#define GRAVITY_CONSTANT 18.0f
+
+// Aplica las leyes del entorno sobre el vehículo (Fuerza G, caídas y límites de suelo)
+void UpdateUniversalPhysics(struct Car *car, float dt);
+
+#endif // PHYSICS_H
+
+--- track.h ---
+#ifndef TRACK_H
+#define TRACK_H
+
+#include "raylib.h"
+
+// Inicializa las posiciones y dimensiones del circuito de pruebas estático
+void InitTestTrack(void);
+
+// Renderiza los componentes de la pista y la rejilla de flujo óptico en el espacio 3D
+void DrawTestTrack(void);
+
+#endif // TRACK_H

@@ -1,0 +1,59 @@
+{
+    "parts": [
+        {
+            "id": 600,
+            "name": "ECU Stock",
+            "category": "ECU",
+            "price": 0,
+            "weight": 0.0,
+            "accelMultiplier": 1.0,
+            "maxSpeedMultiplier": 1.0,
+            "degradationRate": 1.0,
+            "description": "Computadora de fabrica. Limitada por emisiones y seguridad."
+        },
+        {
+            "id": 601,
+            "name": "Chip Performance",
+            "category": "ECU",
+            "price": 600,
+            "weight": 0.0,
+            "accelMultiplier": 1.05,
+            "maxSpeedMultiplier": 1.03,
+            "degradationRate": 0.9,
+            "description": "Remap basico. Mas potencia sin sacrificar fiabilidad."
+        },
+        {
+            "id": 602,
+            "name": "AEM EMS",
+            "category": "ECU",
+            "price": 1800,
+            "weight": 0.0,
+            "accelMultiplier": 1.12,
+            "maxSpeedMultiplier": 1.08,
+            "degradationRate": 1.0,
+            "description": "ECU standalone. Control total, pero requiere专业知识."
+        },
+        {
+            "id": 603,
+            "name": "Haltech Elite",
+            "category": "ECU",
+            "price": 2800,
+            "weight": 0.0,
+            "accelMultiplier": 1.18,
+            "maxSpeedMultiplier": 1.12,
+            "degradationRate": 1.1,
+            "description": "ECU profesional. Mapeo avanzado, pero complejo de configurar."
+        },
+        {
+            "id": 604,
+            "name": "Motec M1",
+            "category": "ECU",
+            "price": 5500,
+            "weight": 0.0,
+            "accelMultiplier": 1.25,
+            "maxSpeedMultiplier": 1.18,
+            "degradationRate": 1.2,
+            "description": "ECU de competicion. Maximo rendimiento, pero precio de avion."
+        }
+    ]
+}

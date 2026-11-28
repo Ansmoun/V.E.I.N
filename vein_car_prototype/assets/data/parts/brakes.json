@@ -1,0 +1,64 @@
+{
+    "parts": [
+        {
+            "id": 500,
+            "name": "Frenos Stock",
+            "category": "BRAKES",
+            "price": 0,
+            "weight": 0.0,
+            "brakingMultiplier": 1.0,
+            "degradationRate": 1.0,
+            "description": "Frenos de fabrica. Funcionales pero se fatigan rapido."
+        },
+        {
+            "id": 501,
+            "name": "Pastillas Deportivas",
+            "category": "BRAKES",
+            "price": 400,
+            "weight": 0.0,
+            "brakingMultiplier": 1.10,
+            "degradationRate": 1.1,
+            "description": "Compuesto deportivo. Mejor mordida, pero mas polvo y ruido."
+        },
+        {
+            "id": 502,
+            "name": "Discos Ventilados",
+            "category": "BRAKES",
+            "price": 900,
+            "weight": 5.0,
+            "brakingMultiplier": 1.15,
+            "degradationRate": 0.9,
+            "description": "Discos con ventilacion. Mejor disipacion, pero peso extra."
+        },
+        {
+            "id": 503,
+            "name": "Brembo 4 Pistones",
+            "category": "BRAKES",
+            "price": 2800,
+            "weight": -8.0,
+            "brakingMultiplier": 1.30,
+            "degradationRate": 1.0,
+            "description": "Kit Brembo completo. Frenada potente y progresiva, pero caro."
+        },
+        {
+            "id": 504,
+            "name": "AP Racing 6 Pistones",
+            "category": "BRAKES",
+            "price": 4500,
+            "weight": -12.0,
+            "brakingMultiplier": 1.40,
+            "degradationRate": 1.2,
+            "description": "Tope de gama. Frenada de F1, pero requiere liquido de alta temperatura."
+        },
+        {
+            "id": 505,
+            "name": "Carbon Ceramic",
+            "category": "BRAKES",
+            "price": 8500,
+            "weight": -18.0,
+            "brakingMultiplier": 1.50,
+            "degradationRate": 0.8,
+            "description": "Discos ceramicos. Ultraligeros y duraderos, pero precio absurdo."
+        }
+    ]
+}

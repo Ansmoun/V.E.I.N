@@ -1,0 +1,294 @@
+PLAN MAESTRO DE DISEÑO: V.E.I.N SPEEDCORE
+Fuente de Verdad del Proyecto
+
+1. MANIFIESTO TÉCNICO:
+
+V.E.I.N SPEEDCORE es un juego de carreras Arcade de estética low-poly 
+vibrante. No es un simulador milimétrico ni un arcade de karts: 
+es el punto medio donde la inercia, el torque y la transferencia 
+de masa castigan al jugador descuidado y premian al que respeta la física.
+
+La Premisa Inquebrantable:
+
+El juego debe correr en cualquier hardware capaz de encender una pantalla.
+Esta es la restricción arquitectónica número uno que dicta cada decisión 
+técnica, artística y de diseño.
+
+2. PILAR TÉCNICO: PORTABILIDAD UNIVERSAL
+
+El motor no está casado con una GPU, un sistema operativo ni una 
+resolución específica. El stack está diseñado para compilar y ejecutar 
+en cualquier target soportado por Raylib.
+
+2.1 Multi-Backend Gráfico:
+El código no asume shaders modernos ni features avanzados de OpenGL. 
+Todo el renderizado usa la API fija y primitivas geométricas, 
+permitiendo compilar para:
+
+OpenGL 1.1 (Hardware legacy pre-2002, GPUs integradas antiguas)
+OpenGL 2.1 (Target de desarrollo actual - Intel HD Sandy Bridge)
+OpenGL 3.3 Core (Hardware moderno con shaders)
+OpenGL ES 2.0 / 3.0 (Android, Raspberry Pi, consolas portátiles)
+
+(Cada version tendra su propia compilacion, para evitar conflictos entre 
+una y otra version de opengl)
+
+2.2 Lenguaje y Compilación
+
+C Puro (C99/C11): Sin C++, sin abstracciones pesadas, sin garbage collectors.
+Cero dependencias OS-específicas: Todo el código de juego es agnóstico al SO.
+Sistema de build: Scripts Bash para Linux/macOS, batch para Windows, Makefile portable.
+
+2.3 Targets de Hardware
+
+Linux x86/x64: Se esta desarrollando el juego en este sistema asi que el testing
+esta garantizado.
+
+Windows x86/x64 (Miestras mas legacy la version compatible mejor.)
+macOS (Intel/ARM) (Opcionalmente)
+Android (ARM) (No es prioridad pero ten en mente menus intuitivos y 
+accecibles para pantallas tactiles, en todo caso se hara una comilacion 
+a parte con cambios de ui exclusivos para esta entrega)
+
+Raspberry Pi (De preferencia)
+Hardware retro (Etc)
+
+3. PILAR ESTÉTICO: RETRO LO-FI.
+
+La dirección artística es una carta de amor a los juegos de carreras retro,
+usa tonos bibrantes, llamativos y contrastantes contrastados con efectos 
+y elementos modernos.
+
+Los elementos que usa de lo retro son: Efectos de particulas de pixeles,
+Low Poly Intencional en el 3d, Entornos modulares con densidad controlada
+y Siluetas fuertes e icónicas que se leen a cualquier resolución.
+
+El juego toma inspiracion en la estetica romantizada de el automovilismo
+en especial tomando como referencias en videojuegos y anime como 
+(Initial D, Wangan Midnight, Shutokou Battle, Need For Speed, Gran turismo)
+pero descontextualizadas geográficamente.
+
+3.3 Post-Procesado:
+
+Aunque la geometría es de oco detalle, dejando solo los poligonos necesarios 
+para reconocer la silueta caracteristica de cada coche,
+los píxeles y texturas se sienten vivos y modernos mediante una 
+cadena de post-procesado ligera:
+
+CRT Shader sutil: Scanlines suaves que unifican la imagen sin opacarla.
+Bloom selectivo: Brillo en fuentes de luz y reflejos metálicos que da 
+sensación de "volumen" a los píxeles.
+
+Chromatic Aberration mínima: Solo en los bordes de la pantalla y durante
+ derrapes extremos, para evocar monitores analógicos.
+
+Color Grading vibrante: Lookup tables (LUTs) que empujan los colores
+ hacia saturación alta sin perder legibilidad.
+ 
+Motion Blur Ligero: Para simular la velocidad del coche.
+
+Este stack de efectos está diseñado para ejecutarse en un solo pase de 
+post-procesado mediante un shader de fragmento simple, manteniendo la 
+portabilidad a OpenGL ES y hardware modesto.
+
+Considerando las limitaciones de OpenGL 1.1 con shaders y efectos complejos 
+se aran excepciones de efectos en esa verision y se buscaran alternativas.
+
+---
+
+4. PILAR DE JUGABILIDAD: HEAVY-ARCADE
+
+Resumen COMPLETO de especificaciones de física.
+
+Concepto: Se rechaza que las fisicas de conduccion sean manejadas 
+unicamente por cajas de estado como lo hacen juegos como Initial-D street
+stage, outrun, etc. Debe ser divertido pero a su vez logico. cono NFS o 
+Juiced, donde se siente el derrape con peso, la inercia, se siente que 
+lo que haces en el juego realmente podria pasar en la visa real aunque sea una simple ilusion.
+
+Se tiene estrictamente prohibido tambien que todas las logicas sean estractos de 
+ecuaciones fisicas newtoneanas realistas, esto no es un simulador y hay 
+que tener en cuenta en que hardware correra el juego. pero sobretodo debe 
+ser divertido para el usuario.
+
+Estas fisicas tienen que ser accesibles para inputs binarios, es decir jugadores 
+de teclado y de pantalla tactil, esto implica suavisar la sensibilidad del angulo
+de giro para no siempre girar de golpe y etc.
+
+Aceleración y frenado
+
+· Arranque con tirón leve (no instantáneo, no lento)
+· Frenado necesita distancia (no es instantáneo)
+· La relación peso/potencia determina aceleración: 2000 HP mueven 1500 kg sin problema
+· Swap de motor cambia distribución de peso
+
+Giro
+
+· Baja velocidad: muy ágil
+· Alta velocidad: subvira, necesita desacelerar para girar mejor
+· Delay mínimo al cambiar de dirección (emula el giro del volante)
+· Teclado-friendly: no derrapa solo por girar fuerte
+
+Derrape
+
+· Se activa con: freno de mano O (desacelerar + girar + frenar)
+· Sin tocar nada: el coche sigue su trayectoria según velocidad + ángulo + ruedas
+· Girar hacia el derrape = cierra la curva
+· Contravolantear = tarda un poco en enderezarse
+· Si sigues presionando tras enderezarte = encadenas otro derrape
+· Pierde poca velocidad durante el derrape (configurable con piezas)
+
+Distribución de peso y tracción
+
+· FWD al frenar: morro se hunde → sobrevira un poco → agarre fuerte en la salida
+· RWD al frenar: morro se hunde → toma ángulo → pierde algo de velocidad → sobrevira en curva
+· AWD al frenar: morro se hunde → agarre constante
+· AWD con modo drift: puede volverse RWD por software o bloquear diferencial
+
+Piezas y builds
+
+· Llantas drift = más derrape, menos pérdida de velocidad
+· Llantas grip = más agarre, casi no derrapa
+· Suspensión drift = fácil iniciar derrape
+· Suspensión rígida = más estabilidad
+· Diferencial LSD = control del derrape
+· Cada build favorece un estilo de juego
+
+Colisiones (futuro)
+
+· Roce (kiss wall) = sin penalización, derrapando da puntos de estilo
+· Raspar muro = frena considerablemente
+· Choque frontal = fuera de carrera
+
+Diferencias entre coches
+
+· EXTREMAS: ligero (950 kg) = ágil, pesado (1600 kg) = potente pero menos ágil
+· Distribución de peso afecta comportamiento en curvas y frenadas
+
+---
+
+5. SISTEMAS CORE
+
+Tuning Mecánico: Parámetros que alteran el comportamiento físico del
+vehículo, leídos desde archivos JSON data-driven:
+
+Los .json de los coches no contienen mas que informacion de los coches y
+las IDs de las piezas que lo componen, las estadisticas no estan ancladas al coche, 
+sino a las piezas que lo componen.
+
+Cada pieza se optiene de un .json especifico de cada parte, los frenos en
+brakes.json, las transmisiones en transmissions.json, ademas el jugador
+podra usar reglajes especificos segun las piezas, construir la build del
+coche es gran parte de la experiencia.
+
+Tuning Estético: 
+Piezas Modulares Sistema de ensamblaje por matrices de transformación 
+con puntos de anclaje (Attachment Nodes):
+
+- Chasis base con sockets definidos (alerón, parachoques, capó, faldones).
+- Piezas intercambiables que se posicionan automáticamente respecto al chasis padre.
+
+5.2 Sistema de Vinilos Multi-Capa
+Para mantener la portabilidad a hardware sin shaders avanzados, 
+los vinilos se componen mediante FBO (Frame Buffer Object):
+
+1. Se crea un `RenderTexture2D` temporal en VRAM.
+2. Se dibuja la textura base del vehículo.
+3. Se superponen capas de vinilos con transformaciones 2D (posición, rotación, escala).
+4. Se extrae la textura final y se asigna al modelo 3D.
+5. Se libera el FBO.
+
+Este proceso ocurre solo en el garaje, nunca durante la carrera. 
+Durante el gameplay, el coche usa una textura estática ya compuesta.
+
+(De nueva cuenta se tendra consideracion que opengl 1.1 no cuenta con estas
+capacidades y se buscaran alternativas para su implementacion)
+
+Importación Personal:
+El jugador puede cargar imágenes propias desde su sistema de archivos 
+para usarlas como calcomanías, logos o vinilos enteros.
+
+5.3 Audio Dinámico:
+
+Streaming musical: El motor incluye un reproductor que lee carpetas 
+locales del jugador (Eurobeat, Phonk, Synthwave, etc.) sin cargar los 
+archivos completos en RAM.
+
+Audio reactivo: El tono del motor está atado a las RPM reales. 
+Los efectos de neumáticos varían según el slip angle y la velocidad.
+
+5.4 Narrativa y Novela Visual 2D-3D
+El modo historia entrelaza la conducción con una capa narrativa estilo
+Persona / Visual Novel, pero renderizada en entornos 3D estilizados
+ (talleres, estacionamientos, cafeterías de carretera).
+
+Árboles de diálogo: con decisiones que afectan la reputación del jugador.
+Facciones y contactos desbloqueables que dan acceso a piezas mecánicas exclusivas
+y carreras clandestinas y Eventos contextualesbasados en el 
+rendimiento del jugador en pista
+
+---
+
+## 6. ARQUITECTURA DE SOFTWARE
+
+6.1 Principios Inquebrantables
+
+1. Cero alocaciones dinámicas en el game loop: Todo se reserva en Init, 
+se usa en Update/Draw, se libera en Close.
+
+2. Paso por puntero: Las estructuras grandes nunca se copian por valor.
+3. Data-Driven Design: Los parámetros de juego viven en JSON externos, no hardcodeados.
+4. Agrupación de draw calls: Minimizar cambios de estado en la GPU.
+5. (Todo lo que se pueda cachear en memoria se cacheara con tal de que no
+se calcule frame por frame, esto incluye ui dinamica en correlacion a la resolucion,
+carga de datos puntuales, etc y excluye cosas necesarias como las fisicas)
+
+ 6.1 Máquina de Estados Global
+ 
+Cada estado encapsula su propia lógica de Update y Draw, permitiendo
+ transiciones limpias y gestión de recursos predecible.
+
+MODOS DE JUEGO PLANEADOS: 
+HISTORIA, CARRERA PERSONALIZADA,CARRERA ALEATORIA, TIME ATTACK, DRIFTSTYLE. 
+
+
+
+7. HOJA DE RUTA:
+
+| Fase | Enfoque | Entregable |
+1. Núcleo** | Arquitectura, bucle principal, portabilidad multi-backend | Binario ejecutable en Linux + Windows |
+| **2. Físicas** | Modelo vectorial, slip angle orgánico, transferencia de masa | Prototipo jugable con coche debug |
+| **3. Garaje** | Piezas modulares, FBO de vinilos, importación de imágenes | Garaje 3D funcional |
+| **4. Estética** | Shaders de post-procesado, paletas de color, iluminación diurna/nocturna | Identidad visual completa |
+| **5. Narrativa** | Motor de novela visual, árboles de diálogo, sistema de facciones | Modo historia jugable |
+| **6. Pulido** | Audio dinámico, optimización de memoria, portabilidad a Android/GLES | Build final multi-plataforma |
+
+---
+
+8. MÉTRICAS DE ÉXITO
+
+El proyecto se considera exitoso cuando cumple simultáneamente:
+
+Rendimiento: 60+ FPS estables en hardware con hardware superlimitado.
+
+Portabilidad: Compila y ejecuta en Linux, Windows, macOS y Android 
+sin cambios demaciado drasticos al codigo del juego.
+
+Game Feel: El derrape se siente orgánico, no scriptado. El peso del 
+vehículo es perceptible y en general las fisicas son divertidas y satisfactorias.
+
+Estética: Los píxeles se sienten vivos gracias al post-procesado sutil, 
+evocando retro sin verse anticuados, con ui responsiva y pulida.
+
+Profundidad: El tuning mecánico realmente altera el comportamiento físico 
+del vehículo de manera perceptible.
+
+FISICAS: el juego se siente con un gran acabado, con fisicas responsivas
+y divertidas.
+
+---
+
+Este documento es la autoridad técnica y creativa del proyecto.
+Cualquier decisión de diseño, ingeniería o arte debe validarse contra
+los pilares aquí definidos: portabilidad universal, estética retro-viva,
+y game feel heavy-arcade

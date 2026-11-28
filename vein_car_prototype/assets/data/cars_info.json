@@ -1,0 +1,52 @@
+{
+    "cars": [
+        {
+            "id": "ae86",
+            "displayName": "Toyota Sprinter Trueno",
+            "year": 1983,
+            "horsepower": 130,
+            "description": "El Toyota AE86, conocido como 'Hachi-Roku', es mucho mas que un simple cupe de los 80. Su motor 4A-GE de 1.6 litros con tecnologia DOHC y 16 valvulas revoluciono el concepto de motor aspirado japones. Con un chasis ultraligero de apenas 950 kg y traccion trasera pura, el AE86 se convirtio en el arma definitiva para las carreras de montaña. Su distribucion de peso casi perfecta y su suspension trasera de eje rigido lo hacen propenso al sobreviraje controlado, lo que lo convirtio en el rey indiscutible del drifting.",
+            "quote": "\"En las manos correctas, este coche puede vencer a cualquiera.\"",
+            "championships": "Campeonato de Turismos Japones (1985) - Clase 1600cc. Campeonato Fuji Freshman (1984-1987). Multiples titulos en D1 Grand Prix.",
+            "engine": "4A-GE 1.6L DOHC 16V",
+            "transmission": "Manual 5 velocidades T50",
+            "weightDist": "53% delantero / 47% trasero"
+        },
+        {
+            "id": "charger",
+            "displayName": "Dodge Charger R/T",
+            "year": 1969,
+            "horsepower": 425,
+            "description": "El Dodge Charger R/T de 1969 representa la era dorada del muscle car americano. Equipado con el legendario motor Hemi V8 de 426 pulgadas cubicas, generaba mas de 425 caballos que llegaban a las ruedas traseras a traves de una transmision manual de 4 velocidades. Su diseno fastback con la parrilla dividida y las puertas ocultas lo convirtio en un icono instantaneo. En NASCAR, el Charger 500 y posteriormente el Daytona dominaron los ovalos con velocidades superiores a 320 km/h.",
+            "quote": "\"No hay sustituto para las pulgadas cubicas.\"",
+            "championships": "NASCAR Grand National (1969-1970) con Bobby Isaac. Multiple ganador en NHRA Drag Racing. Campeonato de Turismos Trans-Am.",
+            "engine": "426 Hemi V8 7.0L",
+            "transmission": "Manual 4 velocidades A833",
+            "weightDist": "58% delantero / 42% trasero"
+        },
+        {
+            "id": "integra",
+            "displayName": "Acura Integra Type R",
+            "year": 1998,
+            "horsepower": 195,
+            "description": "El Acura Integra Type R DC2 es la prueba de que la traccion delantera puede ser emocionante. Honda creo un motor B18C5 capaz de girar a 8400 RPM con una suavidad increible gracias a su tecnologia VTEC. El chasis fue aligerado con vidrios mas finos, menos insonorizacion y llantas de aleacion Enkei. Cada Type R fue ensamblado a mano en la fabrica de Suzuka. En competicion, destrozo records en la categoria de turismos FWD.",
+            "quote": "\"Las revoluciones no mienten: 8400 RPM de pura perfeccion.\"",
+            "championships": "Campeonato IMSA Speedvision Cup (1998-2000). SCCA World Challenge Touring Car. Records de vuelta en Nurburgring Nordschleife para traccion delantera.",
+            "engine": "B18C5 1.8L DOHC VTEC",
+            "transmission": "Manual 5 velocidades LSD",
+            "weightDist": "62% delantero / 38% trasero"
+        },
+        {
+            "id": "lan_evo",
+            "displayName": "Mitsubishi Lancer Evolution VII",
+            "year": 2001,
+            "horsepower": 276,
+            "description": "El Lancer Evolution VII es la septima iteracion de la leyenda de los rallies. Desarrollado por Mitsubishi para dominar el Campeonato Mundial de Rally, el Evo VII incorporaba el sistema Active Yaw Control que redistribuye electronicamente el par entre las ruedas traseras. Su motor 4G63 turboalimentado fue oficialmente declarado con 276 caballos, aunque las pruebas independientes siempre mostraron cifras superiores a 300 HP. Tommi Makinen gano cuatro titulos consecutivos con el Evo.",
+            "quote": "\"Nacido en los tramos. Perfeccionado en el asfalto.\"",
+            "championships": "WRC Campeonato de Pilotos (1996-1999) con Tommi Makinen. Campeonato Asia-Pacifico de Rally (2001-2003). Multiples titulos en SCCA ProRally.",
+            "engine": "4G63 2.0L Turbo I4",
+            "transmission": "Manual 6 velocidades AYC",
+            "weightDist": "60% delantero / 40% trasero"
+        }
+    ]
+}

@@ -1,0 +1,18 @@
+src/gameplay/car.c: In function 'UpdateCarDriving':
+src/gameplay/car.c:141:8: error: 'Car' has no member named 'filteredSteering'
+  141 |     car->filteredSteering = Lerp(car->filteredSteering, rawTurn, car->steeringSpeed * dt);
+      |        ^~
+src/gameplay/car.c:141:37: error: 'Car' has no member named 'filteredSteering'
+  141 |     car->filteredSteering = Lerp(car->filteredSteering, rawTurn, car->steeringSpeed * dt);
+      |                                     ^~
+src/gameplay/car.c:141:71: error: 'Car' has no member named 'steeringSpeed'; did you mean 'turnSpeed'?
+  141 |     car->filteredSteering = Lerp(car->filteredSteering, rawTurn, car->steeringSpeed * dt);
+      |                                                                       ^~~~~~~~~~~~~
+      |                                                                       turnSpeed
+src/gameplay/car.c:142:26: error: 'Car' has no member named 'filteredSteering'
+  142 |     float turnInput = car->filteredSteering;
+      |                          ^~
+src/gameplay/car.c:211:30: error: 'Car' has no member named 'driftFactor'; did you mean 'driftFall'?
+  211 |         grip *= (1.0f - car->driftFactor);
+      |                              ^~~~~~~~~~~
+      |                              driftFall
